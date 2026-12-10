@@ -10,6 +10,7 @@ import { VaultScene } from './components/VaultScene'
 import { MyVaults } from './components/MyVaults'
 import { CreateVaultForm } from './components/CreateVaultForm'
 import { ReleasePage } from './components/ReleasePage'
+import { InheritancePage } from './components/InheritancePage'
 import { ChainGuard } from './components/ChainGuard'
 import { addressExplorerUrl, chainName } from './utils'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from './contract'
@@ -466,6 +467,7 @@ export default function App() {
               </div>
             </ChainGuard>
           )}
+          {page === 'inherit' && <ChainGuard><InheritancePage /></ChainGuard>}
           {page === 'release' && <ChainGuard><ReleasePage /></ChainGuard>}
           {page === 'howto'   && <HowItWorksPage />}
         </main>

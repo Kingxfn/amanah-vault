@@ -48,6 +48,10 @@ Constants: `MIN_PENDING_WINDOW = 60s`, `MAX_PENDING_WINDOW = 2592000s (30 days)`
 | `6cf4a71` | Fix hooks-in-loop in BeneficiaryViewer; overdue warning copy; README v2 address/tests/roadmap |
 | `latest` | Dynamic explorer hostname (no hardcoded testnet text), amountInput reset on success, "onchain" copy fix |
 
+## Beneficiary view
+
+- `src/components/InheritancePage.tsx` (sidebar: Inheritance) scans the newest 60 vaults in one batched read (Arc has multicall3) and lists vaults that name the connected wallet, with share, estimate, status and a Claim button. Shows a retry state instead of an empty list when reads fail, and warns when the wallet has 0 USDC because Arc pays gas in USDC.
+
 ## UI Notes
 
 - Explorer links in `TxResult`, `VaultCard`, `CreateVaultForm`, `ReleasePage` all use `EXPLORER_HOST` derived from `EXPLORER_BASE` (utils.ts) — switches automatically with `VITE_ARC_MAINNET=true`
