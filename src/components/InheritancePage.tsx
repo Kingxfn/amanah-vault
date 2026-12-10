@@ -23,11 +23,12 @@ interface Mine {
 export function InheritancePage() {
   const { address, isConnected } = useAccount()
 
-  const { data: vaultCount } = useReadContract({
+  const { data: vaultCount, isError: countError, refetch: refetchCount } = useReadContract({
     address: AMANA_VAULT_ADDRESS,
     abi: AMANA_VAULT_ABI,
     functionName: 'vaultCount',
     chainId: CHAIN_ID,
+    query: { retry: 1 },
   })
   const total = Math.min(Number(vaultCount ?? 0n), MAX_SCAN)
 
@@ -48,8 +49,11 @@ export function InheritancePage() {
   const { data, isLoading, isError, refetch, isFetching } = useReadContracts({
     contracts: calls,
     allowFailure: true,
-    query: { enabled: isConnected && total > 0 },
+    query: { enabled: isConnected && total > 0, retry: 1 },
   })
+  // Either read failing means we cannot tell the user they have no vaults.
+  const failed = countError || isError
+  const retry = (): void => { void refetchCount(); void refetch() }
 
   const mine = useMemo<Mine[]>(() => {
     if (!data || !address) return []
@@ -81,13 +85,13 @@ export function InheritancePage() {
       ) : (
         <>
           <GasNotice />
-          {isError ? (
+          {failed ? (
             <div className="card text-sm" style={{ borderColor: 'rgba(248,113,113,0.35)' }}>
               <div className="flex items-start gap-2 text-[var(--danger)]">
                 <AlertTriangle size={15} className="shrink-0 mt-0.5" />
                 <span>Could not read vaults from the network. This does not mean you have none. Please try again.</span>
               </div>
-              <button onClick={() => void refetch()} className="btn-ghost mt-3 text-sm gap-2">
+              <button onClick={retry} className="btn-ghost mt-3 text-sm gap-2">
                 <RefreshCw size={14} /> Retry
               </button>
             </div>
