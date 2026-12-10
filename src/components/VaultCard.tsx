@@ -150,6 +150,9 @@ export function VaultCard({ vaultId }: Props) {
 
   const parsedAmount = parseUsdcInput(amountInput)
   const needsApprove = activeTab === 'deposit' && parsedAmount > 0n && (allowance ?? 0n) < parsedAmount
+  // Test vaults (period under a day) can be released within minutes: nudge testers to keep deposits tiny.
+  const isShortVault = !released && (Number(checkInInterval) < 86400 || Number(pendingWindow) < 86400)
+  const bigForShort = isShortVault && parsedAmount > 1_000_000n
 
   function runTx(fn: () => void) {
     setTxError(null)
@@ -254,7 +257,17 @@ export function VaultCard({ vaultId }: Props) {
               #{vaultId.toString()}
             </span>
           </div>
-          <div className={`mt-0.5 text-xs font-semibold ${statusColor}`}>{statusLabel}</div>
+          <div className="mt-0.5 flex items-center gap-2">
+            <span className={`text-xs font-semibold ${statusColor}`}>{statusLabel}</span>
+            {isShortVault && (
+              <span
+                className="text-[10px] font-semibold uppercase tracking-wider rounded px-1.5 py-0.5"
+                style={{ background: 'rgba(251,191,36,0.12)', color: '#fcd34d', border: '1px solid rgba(251,191,36,0.3)' }}
+              >
+                Short period
+              </span>
+            )}
+          </div>
         </div>
         <button
           onClick={refetchAll}
@@ -410,6 +423,13 @@ export function VaultCard({ vaultId }: Props) {
             <div style={{ borderRadius: 12, border: '1px solid rgba(59,130,246,0.22)', background: 'rgba(10,16,36,0.85)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <label className="label-sm">Amount to deposit (USDC)</label>
               <AmountInput value={amountInput} onChange={setAmountInput} />
+              {isShortVault && (
+                <p className="text-xs" style={{ color: bigForShort ? '#fca5a5' : '#fde68a', lineHeight: 1.55 }}>
+                  {bigForShort
+                    ? 'That is more than 1 USDC. This vault has a very short period, so a large deposit is not recommended.'
+                    : 'This vault has a very short period and can be released within minutes. Deposit only a small amount.'}
+                </p>
+              )}
               {needsApprove ? (
                 <button onClick={handleApprove} disabled={isPending || isConfirming} className="btn-primary w-full text-sm">
                   {isPending ? 'Confirm…' : 'Approve USDC'}
@@ -455,6 +475,13 @@ export function VaultCard({ vaultId }: Props) {
             <div style={{ marginTop: 8, borderRadius: 12, border: '1px solid rgba(59,130,246,0.22)', background: 'rgba(10,16,36,0.85)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <label className="label-sm">Amount (USDC)</label>
               <AmountInput value={amountInput} onChange={setAmountInput} />
+              {isShortVault && (
+                <p className="text-xs" style={{ color: bigForShort ? '#fca5a5' : '#fde68a', lineHeight: 1.55 }}>
+                  {bigForShort
+                    ? 'That is more than 1 USDC. This vault has a very short period, so a large deposit is not recommended.'
+                    : 'This vault has a very short period and can be released within minutes. Deposit only a small amount.'}
+                </p>
+              )}
               {needsApprove ? (
                 <button onClick={handleApprove} disabled={isPending || isConfirming} className="btn-primary w-full text-sm">
                   {isPending ? 'Confirm…' : 'Approve USDC'}
