@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useAccount, useConnect, useDisconnect, useReadContract } from 'wagmi'
+import { useAccount, useConfig, useConnect, useDisconnect, useReadContract } from 'wagmi'
 import { injected } from 'wagmi/connectors'
 import {
   ExternalLink, Vault, PlusCircle, BookOpen, Send,
@@ -46,7 +46,21 @@ const glowCard = (accent: 'blue' | 'purple' | 'teal'): React.CSSProperties => {
 function WalletBar() {
   const { address, isConnected } = useAccount()
   const { connect, isPending } = useConnect()
-  const { disconnect } = useDisconnect()
+  const { disconnectAsync } = useDisconnect()
+  const config = useConfig()
+
+  // Ask the wallet to let go, then make sure the app itself does too. Some wallets and
+  // embedded previews keep the account permission, which would leave the button stuck.
+  async function handleDisconnect(): Promise<void> {
+    try {
+      await disconnectAsync()
+    } catch {
+      /* the wallet refused to revoke; fall through to the local reset */
+    }
+    if (config.state.status !== 'disconnected') {
+      config.setState(x => ({ ...x, connections: new Map(), current: null, status: 'disconnected' }))
+    }
+  }
 
   const { data: usdcRaw } = useReadContract({
     address: USDC_ADDRESS,
@@ -109,7 +123,7 @@ function WalletBar() {
         )}
         {isConnected ? (
           <button
-            onClick={() => disconnect()}
+            onClick={() => void handleDisconnect()}
             style={{
               background: 'rgba(255,255,255,0.06)',
               border: '1px solid rgba(255,255,255,0.10)',
