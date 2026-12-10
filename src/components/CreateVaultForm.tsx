@@ -17,6 +17,35 @@ interface BeneficiaryRow {
 const PRESET_IDX_CUSTOM = -1
 const IS_MAINNET = import.meta.env.VITE_ARC_MAINNET === 'true'
 
+type Unit = 'days' | 'minutes'
+/** Minutes exist only on testnet. On mainnet the unit is always days. */
+const effectiveUnit = (u: Unit): Unit => (IS_MAINNET ? 'days' : u)
+const unitSeconds = (u: Unit): number => (effectiveUnit(u) === 'minutes' ? 60 : 86400)
+
+function UnitToggle({ value, onChange }: { value: Unit; onChange: (u: Unit) => void }) {
+  if (IS_MAINNET) return null
+  return (
+    <div role="group" aria-label="Unit" className="inline-flex rounded-lg overflow-hidden shrink-0" style={{ border: '1px solid rgba(255,255,255,0.12)' }}>
+      {(['days', 'minutes'] as const).map(u => (
+        <button
+          key={u}
+          type="button"
+          onClick={() => onChange(u)}
+          aria-pressed={value === u}
+          className="px-3 py-2 text-xs font-medium"
+          style={{
+            background: value === u ? 'linear-gradient(135deg,#3b82f6,#8b5cf6)' : 'rgba(255,255,255,0.04)',
+            color: value === u ? '#fff' : '#b8cfeb',
+            minHeight: 40,
+          }}
+        >
+          {u}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
   const { isConnected } = useAccount()
 
@@ -26,6 +55,7 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
   // Check-in interval
   const [intervalIdx, setIntervalIdx] = useState(IS_MAINNET ? 1 : 1) // default 7 days (idx 1 on mainnet, idx 1 on testnet after filtering)
   const [customDays, setCustomDays] = useState('')
+  const [customUnit, setCustomUnit] = useState<Unit>('days')
   const isCustomInterval = intervalIdx === PRESET_IDX_CUSTOM
 
   // Release delay (pendingWindow)
@@ -34,6 +64,7 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
     : PENDING_WINDOW_OPTIONS
   const [pendingIdx, setPendingIdx] = useState(IS_MAINNET ? 0 : 0) // default 1 min test / 3 days mainnet
   const [customPendingDays, setCustomPendingDays] = useState('')
+  const [customPendingUnit, setCustomPendingUnit] = useState<Unit>('days')
   const isCustomPending = pendingIdx === PRESET_IDX_CUSTOM
 
   // Filter check-in options by environment
@@ -64,18 +95,18 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
 
   // Seconds from interval selection
   const intervalSeconds = useMemo(() => {
-    if (isCustomInterval) return Math.max(1, Math.floor(parseFloat(customDays) || 0)) * 86400
+    if (isCustomInterval) return Math.max(1, Math.floor(parseFloat(customDays) || 0)) * unitSeconds(customUnit)
     return visibleIntervalOptions[intervalIdx]?.seconds ?? 0
-  }, [isCustomInterval, intervalIdx, customDays, visibleIntervalOptions])
+  }, [isCustomInterval, intervalIdx, customDays, customUnit, visibleIntervalOptions])
 
   // Seconds from pending window selection
   const pendingWindowSeconds = useMemo(() => {
     if (isCustomPending) {
       const d = Math.floor(parseFloat(customPendingDays) || 0)
-      return Math.max(1, d) * 86400
+      return Math.max(1, d) * unitSeconds(customPendingUnit)
     }
     return visiblePendingOptions[pendingIdx]?.seconds ?? 60
-  }, [isCustomPending, pendingIdx, customPendingDays, visiblePendingOptions])
+  }, [isCustomPending, pendingIdx, customPendingDays, customPendingUnit, visiblePendingOptions])
 
   // Deadline preview
   const deadlineDate = useMemo(
@@ -110,11 +141,12 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
     if (!sharesOk) return `Shares total ${totalPct.toFixed(2)}% — must equal exactly 100%.`
     if (isCustomInterval) {
       const d = parseFloat(customDays)
-      if (isNaN(d) || d < 1) return 'Custom check-in interval must be at least 1 day.'
+      if (isNaN(d) || d < 1) return `Custom check-in interval must be at least 1 ${effectiveUnit(customUnit) === 'minutes' ? 'minute' : 'day'}.`
     }
     if (isCustomPending) {
       const d = parseFloat(customPendingDays)
-      if (isNaN(d) || d < 1 || d > 30) return 'Custom release delay must be between 1 and 30 days.'
+      const max = effectiveUnit(customPendingUnit) === 'minutes' ? 30 * 24 * 60 : 30
+      if (isNaN(d) || d < 1 || d > max) return `Custom release delay must be between 1 ${effectiveUnit(customPendingUnit) === 'minutes' ? 'minute and 43,200 minutes (30 days)' : 'and 30 days'}.`
     }
     if (!acknowledged) return 'Please confirm the acknowledgement before creating a vault.'
     return null
@@ -258,14 +290,16 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
                   type="number"
                   min="1"
                   step="1"
-                  placeholder="e.g. 60"
+                  placeholder={effectiveUnit(customUnit) === 'minutes' ? 'e.g. 1' : 'e.g. 60'}
                   value={customDays}
                   onChange={e => setCustomDays(e.target.value)}
-                  className="input w-full pr-10 tabular-nums"
+                  className="input w-full tabular-nums"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--muted)] pointer-events-none">days</span>
               </div>
-              <span className="text-xs text-[var(--muted)]">whole days, min 1</span>
+              <UnitToggle value={customUnit} onChange={setCustomUnit} />
+              <span className="text-xs text-[var(--muted)]">
+                {IS_MAINNET ? 'whole days, min 1' : 'whole number, min 1 (minutes are for testing)'}
+              </span>
             </div>
           )}
 
@@ -273,7 +307,9 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
             <div className="flex items-center gap-2 text-xs" style={{ color: '#6a849f' }}>
               <Calendar size={12} style={{ flexShrink: 0 }} />
               First deadline: <span style={{ color: '#93b8e8', fontWeight: 500 }}>
-                {deadlineDate.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
+                {intervalSeconds < 86400
+                  ? deadlineDate.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })
+                  : deadlineDate.toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
               </span>
               <span style={{ color: '#3d5268' }}>(if created now)</span>
             </div>
@@ -336,16 +372,18 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
                 <input
                   type="number"
                   min="1"
-                  max="30"
+                  max={effectiveUnit(customPendingUnit) === 'minutes' ? 43200 : 30}
                   step="1"
-                  placeholder="1–30"
+                  placeholder={effectiveUnit(customPendingUnit) === 'minutes' ? 'e.g. 1' : '1–30'}
                   value={customPendingDays}
                   onChange={e => setCustomPendingDays(e.target.value)}
-                  className="input w-full pr-10 tabular-nums"
+                  className="input w-full tabular-nums"
                 />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[var(--muted)] pointer-events-none">days</span>
               </div>
-              <span className="text-xs text-[var(--muted)]">1–30 days</span>
+              <UnitToggle value={customPendingUnit} onChange={setCustomPendingUnit} />
+              <span className="text-xs text-[var(--muted)]">
+                {IS_MAINNET ? '1–30 days' : effectiveUnit(customPendingUnit) === 'minutes' ? '1 to 43,200 minutes' : '1–30 days'}
+              </span>
             </div>
           )}
         </div>
