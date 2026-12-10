@@ -70,5 +70,5 @@ bun install
 bun run dev
 ```
 
-## Deposit history (mainnet-dev)
-Public Arc RPC refuses event queries over about 10,000 blocks, so `src/depositHistory.ts` samples the vault balance at past blocks, narrows to the blocks where it changed, and reads events only there. Results are cached per vault in localStorage (`amanah:deposits:v1:...`). Known gap: a deposit fully withdrawn again within a few hours can be missed. The balance on the card is always exact.
+## Vault history (mainnet-dev)
+`VaultHistoryPanel` lists everything that happened to a vault (created, deposits, withdrawals, check-ins, beneficiary updates, release started/cancelled/finalized, claims) with dates. Public Arc RPC refuses event queries over about 10,000 blocks, so `src/vaultHistory.ts` takes a fingerprint of the vault (state, balance, beneficiaries, claimable) at past blocks, narrows to the blocks where it changed, and reads events only there. Results are cached per vault in localStorage (`amanah:history:v2:...`). Known gap: two changes that undo each other within a few hours (for example a deposit and the same withdrawal) can be missed. The balance on the card is always exact.

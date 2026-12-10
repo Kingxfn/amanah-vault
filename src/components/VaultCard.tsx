@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt, usePublicClient } from 'wagmi'
-import { erc20Abi, parseAbiItem } from 'viem'
+import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
+import { erc20Abi } from 'viem'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from '@/contract'
 import {
   formatUsdc, parseUsdcInput, formatAddress, formatCountdown,
@@ -8,20 +8,13 @@ import {
 } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
-import {
-  scanDeposits, retrying, loadCachedHistory, saveCachedHistory, mergeDeposits, firstBlockHint, type HistorySource,
-} from '@/depositHistory'
+import { VaultHistoryPanel } from './VaultHistoryPanel'
 import { RefreshCw, ExternalLink, ChevronDown, ChevronUp, Users, CalendarPlus, History, Copy, Check } from 'lucide-react'
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
 
 const USDC_ADDRESS = (getUsdc(CHAIN_ID)?.address ?? '0x3600000000000000000000000000000000000000') as `0x${string}`
 
-interface DepositEntry {
-  sender: string
-  amount: bigint
-  txHash: string
-}
 
 interface Props {
   vaultId: bigint
@@ -50,15 +43,10 @@ function CopyButton({ text }: { text: string }) {
 
 export function VaultCard({ vaultId }: Props) {
   const { address } = useAccount()
-  const publicClient = usePublicClient({ chainId: CHAIN_ID })
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [activeTab, setActiveTab] = useState<ActionTab>(null)
   const [amountInput, setAmountInput] = useState('')
   const [txError, setTxError] = useState<string | null>(null)
-  const [deposits, setDeposits] = useState<DepositEntry[] | null>(null)
-  const [loadingHistory, setLoadingHistory] = useState(false)
-  const [historyError, setHistoryError] = useState(false)
-  const [historyLookups, setHistoryLookups] = useState(0)
 
   useEffect(() => {
     const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
@@ -103,56 +91,6 @@ export function VaultCard({ vaultId }: Props) {
   const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash })
 
   useEffect(() => { if (isSuccess) refetchAll() }, [isSuccess, refetchAll])
-
-  // Fetch deposit history from Deposited events
-  const fetchHistory = useCallback(async () => {
-    if (!publicClient) return
-    setLoadingHistory(true)
-    setHistoryError(false)
-    setHistoryLookups(0)
-    const cacheKey = `amanah:deposits:v1:${CHAIN_ID}:${AMANA_VAULT_ADDRESS.toLowerCase()}:${vaultId.toString()}`
-    const cached = loadCachedHistory(cacheKey)
-    if (cached) setDeposits(cached.deposits)
-    try {
-      const depositedEvent = parseAbiItem('event Deposited(uint256 indexed vaultId, address indexed sender, uint256 amount)')
-      const source: HistorySource = {
-        latestBlock: () => retrying(() => publicClient.getBlockNumber()),
-        balanceAt: block => retrying(async () => {
-          try {
-            return (await publicClient.readContract({
-              address: AMANA_VAULT_ADDRESS, abi: AMANA_VAULT_ABI, functionName: 'vaultBalance', args: [vaultId], blockNumber: block,
-            }))
-          } catch (err) {
-            // Before the contract existed there is no code to call; treat that as an empty vault.
-            if (/returned no data|no data|0x/i.test(err instanceof Error ? err.message : '')) return 0n
-            throw err
-          }
-        }),
-        depositsIn: (from, to) => retrying(async () => {
-          const logs = await publicClient.getLogs({
-            address: AMANA_VAULT_ADDRESS, event: depositedEvent, args: { vaultId }, fromBlock: from, toBlock: to,
-          })
-          return logs.map(l => ({
-            sender: l.args.sender as string,
-            amount: l.args.amount as bigint,
-            txHash: l.transactionHash ?? '',
-            blockNumber: l.blockNumber ?? 0n,
-            logIndex: l.logIndex ?? 0,
-          }))
-        }),
-      }
-      const start = cached ? cached.scannedTo : firstBlockHint(CHAIN_ID, AMANA_VAULT_ADDRESS)
-      const result = await scanDeposits(source, start, setHistoryLookups)
-      const all = mergeDeposits(cached?.deposits ?? [], result.deposits)
-      setDeposits(all)
-      if (result.complete) saveCachedHistory(cacheKey, result.scannedTo, all)
-    } catch {
-      setHistoryError(true)
-      if (!cached) setDeposits(null)
-    } finally {
-      setLoadingHistory(false)
-    }
-  }, [publicClient, vaultId])
 
   if (!vault) {
     return (
@@ -543,7 +481,7 @@ export function VaultCard({ vaultId }: Props) {
         )}
       </div>
 
-      {/* Deposit history */}
+      {/* Vault history: every deposit, withdrawal, check-in, beneficiary change, release and claim */}
       <div>
         <button
           type="button"
@@ -552,55 +490,16 @@ export function VaultCard({ vaultId }: Props) {
               setActiveTab(null)
             } else {
               setActiveTab('history')
-              if (deposits === null) void fetchHistory()
             }
           }}
           className={`btn-ghost text-xs flex items-center gap-1.5 w-full justify-center py-1.5 ${activeTab === 'history' ? 'border-[var(--accent)] text-[var(--accent)]' : ''}`}
         >
           <History size={13} />
-          Deposit history
+          Vault history
           {activeTab === 'history' ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
         </button>
 
-        {activeTab === 'history' && (
-          <div style={{ marginTop: 8, borderRadius: 10, border: '1px solid rgba(59,130,246,0.18)', background: 'rgba(10,16,36,0.85)', padding: '10px 12px' }}>
-            {loadingHistory && (!deposits || deposits.length === 0) ? (
-              <p className="text-xs text-[var(--muted)] text-center py-2">
-                Searching the chain for deposits…{historyLookups > 0 ? ` (${historyLookups} lookups)` : ''}
-              </p>
-            ) : historyError && (!deposits || deposits.length === 0) ? (
-              <div className="text-center py-2">
-                <p className="text-xs" style={{ color: '#fca5a5' }}>Could not load deposit history. The network may be busy.</p>
-                <button type="button" onClick={() => void fetchHistory()} className="btn-ghost text-xs mt-2 px-3 py-1">Try again</button>
-              </div>
-            ) : !deposits || deposits.length === 0 ? (
-              <p className="text-xs text-[var(--muted)] text-center py-2">No deposits found.</p>
-            ) : (
-              <div className="space-y-2">
-                {deposits.map((d, i) => (
-                  <div key={i} className="flex items-center justify-between gap-2 text-xs">
-                    <div>
-                      <span className="font-mono text-[var(--ink-2)]">{formatAddress(d.sender)}</span>
-                      <span className="text-[var(--muted)] ml-1.5">→</span>
-                      <span className="tabular-nums font-medium text-[var(--success)] ml-1.5">+{formatUsdc(d.amount)} USDC</span>
-                    </div>
-                    {d.txHash && (
-                      <a
-                        href={txExplorerUrl(d.txHash)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[var(--muted)] hover:text-[var(--accent-hover)] transition-colors flex items-center gap-0.5"
-                        title="View on explorer"
-                      >
-                        <ExternalLink size={11} />
-                      </a>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {activeTab === 'history' && <VaultHistoryPanel vaultId={vaultId} />}
       </div>
 
       {/* Tx feedback */}

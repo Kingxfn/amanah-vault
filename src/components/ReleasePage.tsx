@@ -8,7 +8,8 @@ import {
 } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
-import { ExternalLink, Search, Shield, AlertTriangle, ChevronDown, ChevronUp, Send } from 'lucide-react'
+import { ExternalLink, Search, Shield, AlertTriangle, ChevronDown, ChevronUp, Send, History } from 'lucide-react'
+import { VaultHistoryPanel } from './VaultHistoryPanel'
 import { ChainGuard } from './ChainGuard'
 
 const USDC_ADDRESS = (getUsdc(CHAIN_ID)?.address ?? '0x3600000000000000000000000000000000000000') as `0x${string}`
@@ -19,6 +20,7 @@ export function ReleasePage() {
   const { address } = useAccount()
   const [vaultIdInput, setVaultIdInput] = useState('')
   const [vaultId, setVaultId] = useState<bigint | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [txError, setTxError] = useState<string | null>(null)
   const [startConfirmed, setStartConfirmed] = useState(false)
@@ -353,6 +355,22 @@ export function ReleasePage() {
             {/* Third-party deposit — available when vault is active */}
             {!released && active && vaultId !== null && (
               <ThirdPartyDepositPanel vaultId={vaultId} onDeposited={refetchAll} />
+            )}
+
+            {/* Vault history: anyone can read it, it is all public onchain */}
+            {vaultId !== null && (
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(o => !o)}
+                  className={`btn-ghost text-xs flex items-center gap-1.5 w-full justify-center py-1.5 ${historyOpen ? 'border-[var(--accent)] text-[var(--accent)]' : ''}`}
+                >
+                  <History size={13} />
+                  Vault history
+                  {historyOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+                </button>
+                {historyOpen && <VaultHistoryPanel key={vaultId.toString()} vaultId={vaultId} />}
+              </div>
             )}
 
             <TxResult
