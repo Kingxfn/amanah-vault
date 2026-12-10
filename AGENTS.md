@@ -54,7 +54,7 @@ Constants: `MIN_PENDING_WINDOW = 60s`, `MAX_PENDING_WINDOW = 2592000s (30 days)`
 
 ## Test minutes switch
 
-- `VITE_ENABLE_TEST_MINUTES=true` shows a days/minutes toggle on the Custom check-in and release delay fields on mainnet, plus a required "Test mode on mainnet" tick-box. Unset or any other value hides minutes on mainnet again. Minutes are always available on testnet. Remove the variable when public testing ends; no code change needed.
+- `VITE_ENABLE_TEST_MINUTES=true` shows a days/minutes toggle on the Custom check-in and release delay fields on mainnet. Unset or any other value hides minutes on mainnet again. Minutes are always available on testnet. Remove the variable when public testing ends; no code change needed.
 
 ## UI Notes
 
