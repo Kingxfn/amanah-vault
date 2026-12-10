@@ -8,6 +8,9 @@ import {
 } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
+import {
+  scanDeposits, retrying, loadCachedHistory, saveCachedHistory, mergeDeposits, firstBlockHint, type HistorySource,
+} from '@/depositHistory'
 import { RefreshCw, ExternalLink, ChevronDown, ChevronUp, Users, CalendarPlus, History, Copy, Check } from 'lucide-react'
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
@@ -54,6 +57,8 @@ export function VaultCard({ vaultId }: Props) {
   const [txError, setTxError] = useState<string | null>(null)
   const [deposits, setDeposits] = useState<DepositEntry[] | null>(null)
   const [loadingHistory, setLoadingHistory] = useState(false)
+  const [historyError, setHistoryError] = useState(false)
+  const [historyLookups, setHistoryLookups] = useState(0)
 
   useEffect(() => {
     const id = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000)
@@ -103,21 +108,47 @@ export function VaultCard({ vaultId }: Props) {
   const fetchHistory = useCallback(async () => {
     if (!publicClient) return
     setLoadingHistory(true)
+    setHistoryError(false)
+    setHistoryLookups(0)
+    const cacheKey = `amanah:deposits:v1:${CHAIN_ID}:${AMANA_VAULT_ADDRESS.toLowerCase()}:${vaultId.toString()}`
+    const cached = loadCachedHistory(cacheKey)
+    if (cached) setDeposits(cached.deposits)
     try {
-      const logs = await publicClient.getLogs({
-        address: AMANA_VAULT_ADDRESS,
-        event: parseAbiItem('event Deposited(uint256 indexed vaultId, address indexed sender, uint256 amount)'),
-        args: { vaultId },
-        fromBlock: 0n,
-        toBlock: 'latest',
-      })
-      setDeposits(logs.map(l => ({
-        sender: l.args.sender as string,
-        amount: l.args.amount as bigint,
-        txHash: l.transactionHash ?? '',
-      })))
+      const depositedEvent = parseAbiItem('event Deposited(uint256 indexed vaultId, address indexed sender, uint256 amount)')
+      const source: HistorySource = {
+        latestBlock: () => retrying(() => publicClient.getBlockNumber()),
+        balanceAt: block => retrying(async () => {
+          try {
+            return (await publicClient.readContract({
+              address: AMANA_VAULT_ADDRESS, abi: AMANA_VAULT_ABI, functionName: 'vaultBalance', args: [vaultId], blockNumber: block,
+            }))
+          } catch (err) {
+            // Before the contract existed there is no code to call; treat that as an empty vault.
+            if (/returned no data|no data|0x/i.test(err instanceof Error ? err.message : '')) return 0n
+            throw err
+          }
+        }),
+        depositsIn: (from, to) => retrying(async () => {
+          const logs = await publicClient.getLogs({
+            address: AMANA_VAULT_ADDRESS, event: depositedEvent, args: { vaultId }, fromBlock: from, toBlock: to,
+          })
+          return logs.map(l => ({
+            sender: l.args.sender as string,
+            amount: l.args.amount as bigint,
+            txHash: l.transactionHash ?? '',
+            blockNumber: l.blockNumber ?? 0n,
+            logIndex: l.logIndex ?? 0,
+          }))
+        }),
+      }
+      const start = cached ? cached.scannedTo : firstBlockHint(CHAIN_ID, AMANA_VAULT_ADDRESS)
+      const result = await scanDeposits(source, start, setHistoryLookups)
+      const all = mergeDeposits(cached?.deposits ?? [], result.deposits)
+      setDeposits(all)
+      if (result.complete) saveCachedHistory(cacheKey, result.scannedTo, all)
     } catch {
-      setDeposits([])
+      setHistoryError(true)
+      if (!cached) setDeposits(null)
     } finally {
       setLoadingHistory(false)
     }
@@ -533,8 +564,15 @@ export function VaultCard({ vaultId }: Props) {
 
         {activeTab === 'history' && (
           <div style={{ marginTop: 8, borderRadius: 10, border: '1px solid rgba(59,130,246,0.18)', background: 'rgba(10,16,36,0.85)', padding: '10px 12px' }}>
-            {loadingHistory ? (
-              <p className="text-xs text-[var(--muted)] text-center py-2">Loading…</p>
+            {loadingHistory && (!deposits || deposits.length === 0) ? (
+              <p className="text-xs text-[var(--muted)] text-center py-2">
+                Searching the chain for deposits…{historyLookups > 0 ? ` (${historyLookups} lookups)` : ''}
+              </p>
+            ) : historyError && (!deposits || deposits.length === 0) ? (
+              <div className="text-center py-2">
+                <p className="text-xs" style={{ color: '#fca5a5' }}>Could not load deposit history. The network may be busy.</p>
+                <button type="button" onClick={() => void fetchHistory()} className="btn-ghost text-xs mt-2 px-3 py-1">Try again</button>
+              </div>
             ) : !deposits || deposits.length === 0 ? (
               <p className="text-xs text-[var(--muted)] text-center py-2">No deposits found.</p>
             ) : (

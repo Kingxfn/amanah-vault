@@ -69,3 +69,6 @@ Constants: `MIN_PENDING_WINDOW = 60s`, `MAX_PENDING_WINDOW = 2592000s (30 days)`
 bun install
 bun run dev
 ```
+
+## Deposit history (mainnet-dev)
+Public Arc RPC refuses event queries over about 10,000 blocks, so `src/depositHistory.ts` samples the vault balance at past blocks, narrows to the blocks where it changed, and reads events only there. Results are cached per vault in localStorage (`amanah:deposits:v1:...`). Known gap: a deposit fully withdrawn again within a few hours can be missed. The balance on the card is always exact.
