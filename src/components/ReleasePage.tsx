@@ -151,7 +151,13 @@ export function ReleasePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="display text-2xl font-bold text-[var(--ink)] tracking-tight">Vault lookup</h2>
+        <span className="eyebrow"><span className="dot" /> Explorer</span>
+        <h2
+          className="display"
+          style={{ margin: '12px 0 6px', fontSize: 'clamp(1.6rem, 4vw, 2.1rem)', fontWeight: 800, color: '#f4f8ff', letterSpacing: '-0.03em' }}
+        >
+          Vault lookup
+        </h2>
         <p className="text-sm text-[var(--muted)] mt-1 text-pretty">
           Look up any vault by ID. Beneficiaries can claim here after a release. Anyone can deposit, start a release once the check-in period expires, or finalize it once the release delay passes. The person who triggers start or finalize receives nothing.
         </p>

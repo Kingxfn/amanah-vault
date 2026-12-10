@@ -2,6 +2,7 @@ import { useState } from 'react'
 import {
   LayoutDashboard, Vault, PlusCircle, Search, BookOpen, Menu, X,
 } from 'lucide-react'
+import { Logo } from './brand/Logo'
 
 export type Page = 'summary' | 'vaults' | 'create' | 'release' | 'howto'
 
@@ -15,9 +16,9 @@ const NAV: { id: Page; label: string; icon: typeof Vault }[] = [
 
 const S = {
   sidebar: {
-    width: 220,
-    background: 'rgba(6,9,15,0.96)',
-    borderRight: '1px solid rgba(255,255,255,0.07)',
+    width: 232,
+    background: 'linear-gradient(180deg, rgba(9,14,34,0.90), rgba(6,9,22,0.94))',
+    borderRight: '1px solid rgba(120,160,255,0.12)',
     backdropFilter: 'blur(20px)',
     WebkitBackdropFilter: 'blur(20px)',
     display: 'flex' as const,
@@ -112,13 +113,10 @@ interface Props {
 
 export function Sidebar({ page, onNavigate }: Props) {
   return (
-    <aside style={{ ...S.sidebar, width: S.sidebar.width, minHeight: '100dvh' }}>
+    <aside style={{ ...S.sidebar, width: S.sidebar.width, height: '100%' }}>
       {/* Logo */}
-      <div style={S.logo}>
-        <div style={S.logoIcon}>
-          <Vault size={16} color="#fff" />
-        </div>
-        <span style={S.logoText}>AmanahVault</span>
+      <div style={{ ...S.logo, padding: '8px 12px 22px' }}>
+        <Logo size={34} />
       </div>
 
       {/* Nav */}
@@ -155,12 +153,7 @@ export function MobileNav({ page, onNavigate }: Props) {
         justifyContent: 'space-between',
         padding: '10px 16px',
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ ...S.logoIcon, width: 26, height: 26, borderRadius: 8 }}>
-            <Vault size={13} color="#fff" />
-          </div>
-          <span style={{ ...S.logoText, fontSize: 13 }}>AmanahVault</span>
-        </div>
+        <Logo size={26} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#90b4e0', fontSize: 13 }}>
             <CurrentIcon size={14} />
@@ -212,8 +205,7 @@ export function MobileNav({ page, onNavigate }: Props) {
             pointerEvents: 'auto' as const,
           }}>
             <div style={{ ...S.logo, paddingBottom: 14 }}>
-              <div style={S.logoIcon}><Vault size={16} color="#fff" /></div>
-              <span style={S.logoText}>AmanahVault</span>
+              <Logo size={30} />
               <button
                 onClick={() => setOpen(false)}
                 style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: '#6a849f' }}

@@ -48,6 +48,14 @@ Constants: `MIN_PENDING_WINDOW = 60s`, `MAX_PENDING_WINDOW = 2592000s (30 days)`
 | `6cf4a71` | Fix hooks-in-loop in BeneficiaryViewer; overdue warning copy; README v2 address/tests/roadmap |
 | `latest` | Dynamic explorer hostname (no hardcoded testnet text), amountInput reset on success, "onchain" copy fix |
 
+## UI Redesign (branch `ui-v2`, not merged to main)
+
+- Brand: shield + dial + check mark, drawn as SVG in `src/components/brand/Logo.tsx` (`BrandMark`, `Logo`); favicon in `public/favicon.svg`.
+- 3D: raw three.js (no react-three-fiber, because the installed r3f v9 needs React 19 and this app is on React 18). `Hero3D.tsx` loads a scene lazily when it scrolls into view: `variant="logo"` is `logoScene.ts` (brand shield, rotating dial, glowing check, orbiting coins) used as the dashboard hero; `variant="story"` is `storyScene.ts` (vault + wallet + coins on a platform, door opens and locks) used in "See it in action". Shared helpers in `sceneShared.ts`, models in `vaultModel.ts` and `walletModel.ts`. Falls back to the SVG mark without WebGL, respects prefers-reduced-motion, pauses offscreen/hidden, never captures pointer events.
+- Shell: `App.tsx` (ambient aurora + grid layer), `WalletBar.tsx`, `Sidebar.tsx`. Pages: `components/pages/DashboardPage.tsx`, `HowItWorksPage.tsx`.
+- Contract address, ABI, `VITE_ARC_MAINNET` and wagmi setup are untouched. Mainnet values live only in Vercel env vars.
+- `VaultScene.tsx` and `components/Dashboard.tsx` are no longer used (old hero); safe to delete once the redesign is approved.
+
 ## UI Notes
 
 - Explorer links in `TxResult`, `VaultCard`, `CreateVaultForm`, `ReleasePage` all use `EXPLORER_HOST` derived from `EXPLORER_BASE` (utils.ts) — switches automatically with `VITE_ARC_MAINNET=true`

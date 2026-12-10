@@ -64,12 +64,17 @@ body[class] {
 
 /* ─── Glass card ──────────────────────────────────────────────────────── */
 .card {
-  background: var(--surface-strong);
-  border: 1px solid var(--border);
+  /* glass body + gradient hairline border (teal → blue → violet) */
+  background:
+    linear-gradient(180deg, rgba(16,26,60,0.92), rgba(10,17,42,0.92)) padding-box,
+    linear-gradient(140deg, rgba(52,224,196,0.38), rgba(59,130,246,0.16) 42%, rgba(109,69,242,0.40)) border-box;
+  border: 1px solid transparent;
   border-radius: 1.25rem;
   padding: 1.25rem;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 10px 40px rgba(2,6,23,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
 
 /* ─── Gradient card accents ───────────────────────────────────────────── */
@@ -215,6 +220,72 @@ textarea {
 .vault-float   { animation: vault-float 4s ease-in-out infinite; }
 .dial-spin     { animation: dial-spin 12s linear infinite; transform-origin: 50% 50%; }
 .glow-pulse    { animation: glow-pulse 3s ease-in-out infinite; }
+
+/* ─── Redesign: ambient background, 3D depth, tech accents ───────────── */
+@keyframes mark-float  { 0%,100%{transform:translateY(0) rotateY(0deg)} 50%{transform:translateY(-10px) rotateY(14deg)} }
+@keyframes aurora-a    { 0%,100%{transform:translate3d(0,0,0) scale(1)} 50%{transform:translate3d(6vw,4vh,0) scale(1.15)} }
+@keyframes aurora-b    { 0%,100%{transform:translate3d(0,0,0) scale(1.1)} 50%{transform:translate3d(-7vw,-3vh,0) scale(0.95)} }
+@keyframes sheen       { from{transform:translateX(-130%) skewX(-18deg)} to{transform:translateX(230%) skewX(-18deg)} }
+@keyframes blink-dot   { 0%,100%{opacity:1} 50%{opacity:0.35} }
+@keyframes rise-in     { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+
+.mark-float { animation: mark-float 5s ease-in-out infinite; transform-style: preserve-3d; }
+.rise-in    { animation: rise-in 0.6s cubic-bezier(0.22,1,0.36,1) both; }
+
+/* Fixed ambient layer — never intercepts pointer events */
+.bg-ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.bg-ambient .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.38; will-change: transform; }
+.bg-ambient .blob-a { width: 52vw; height: 52vw; left: -14vw; top: -18vw; background: radial-gradient(circle,#3b6cf0,transparent 68%); animation: aurora-a 22s ease-in-out infinite; }
+.bg-ambient .blob-b { width: 46vw; height: 46vw; right: -12vw; top: 18vh; background: radial-gradient(circle,#6d45f2,transparent 68%); animation: aurora-b 26s ease-in-out infinite; }
+.bg-ambient .blob-c { width: 38vw; height: 38vw; left: 28vw; bottom: -20vw; background: radial-gradient(circle,#19c9b0,transparent 70%); opacity: 0.22; animation: aurora-a 30s ease-in-out infinite reverse; }
+.bg-ambient .grid {
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(130,170,255,0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(130,170,255,0.055) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 25%, transparent 78%);
+}
+
+/* Primary button: gradient, glow, sheen on hover */
+.btn-primary { overflow: hidden; background: linear-gradient(135deg,#3b82f6 0%,#6d45f2 100%); box-shadow: 0 6px 22px rgba(79,100,246,0.40), inset 0 1px 0 rgba(255,255,255,0.22); }
+.btn-primary::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+  transform: translateX(-130%) skewX(-18deg); pointer-events: none;
+}
+.btn-primary:hover:not(:disabled)::after { animation: sheen 0.9s ease; }
+
+/* Small tech pill / eyebrow */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: #7fe9d6; background: rgba(52,224,196,0.08);
+  border: 1px solid rgba(52,224,196,0.28); border-radius: 999px; padding: 5px 12px;
+}
+.eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: #34e0c4; box-shadow: 0 0 10px #34e0c4; animation: blink-dot 1.8s ease-in-out infinite; }
+
+/* Heading gradient (brand: teal → blue → violet) */
+.grad-brand {
+  background: linear-gradient(100deg,#7ff3dd 0%,#5fa2ff 48%,#9a7bff 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+/* Number inputs: no native spinners (they clash with the % / USDC suffixes) */
+input[type=number].input { -moz-appearance: textfield; appearance: textfield; }
+input[type=number].input::-webkit-inner-spin-button,
+input[type=number].input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; display: none; }
+
+/* Hide the lifecycle connector when the stages wrap onto several rows */
+@media (max-width: 900px) { .lifecycle-line { display: none; } }
+
+/* Buttons and cards feel tactile */
+.btn-primary, .btn-ghost { will-change: transform; }
+.card:hover { transform: translateY(-1px); }
+
+/* 3D tilt surface helper (used with perspective on a parent) */
+.tilt-3d { transform-style: preserve-3d; transition: transform 0.2s ease-out; will-change: transform; }
 
 /* ─── Reduced motion ──────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {

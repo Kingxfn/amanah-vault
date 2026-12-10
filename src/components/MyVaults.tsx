@@ -38,7 +38,13 @@ export function MyVaults() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="display text-2xl font-bold text-[var(--ink)] tracking-tight">My vaults</h2>
+          <span className="eyebrow"><span className="dot" /> Your vaults</span>
+          <h2
+            className="display"
+            style={{ margin: '12px 0 2px', fontSize: 'clamp(1.6rem, 4vw, 2.1rem)', fontWeight: 800, color: '#f4f8ff', letterSpacing: '-0.03em' }}
+          >
+            My vaults
+          </h2>
           <p className="text-sm text-[var(--muted)] mt-0.5">{total} vault{total !== 1 ? 's' : ''} onchain</p>
         </div>
         <button
