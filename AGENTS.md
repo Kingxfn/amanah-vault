@@ -52,6 +52,10 @@ Constants: `MIN_PENDING_WINDOW = 60s`, `MAX_PENDING_WINDOW = 2592000s (30 days)`
 
 - `src/components/InheritancePage.tsx` (sidebar: Inheritance) scans the newest 60 vaults in one batched read (Arc has multicall3) and lists vaults that name the connected wallet, with share, estimate, status and a Claim button. Shows a retry state instead of an empty list when reads fail, and warns when the wallet has 0 USDC because Arc pays gas in USDC.
 
+## Test minutes switch
+
+- `VITE_ENABLE_TEST_MINUTES=true` shows a days/minutes toggle on the Custom check-in and release delay fields on mainnet, plus a required "Test mode on mainnet" tick-box. Unset or any other value hides minutes on mainnet again. Minutes are always available on testnet. Remove the variable when public testing ends; no code change needed.
+
 ## UI Notes
 
 - Explorer links in `TxResult`, `VaultCard`, `CreateVaultForm`, `ReleasePage` all use `EXPLORER_HOST` derived from `EXPLORER_BASE` (utils.ts) — switches automatically with `VITE_ARC_MAINNET=true`

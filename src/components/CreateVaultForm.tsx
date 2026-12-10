@@ -18,12 +18,16 @@ const PRESET_IDX_CUSTOM = -1
 const IS_MAINNET = import.meta.env.VITE_ARC_MAINNET === 'true'
 
 type Unit = 'days' | 'minutes'
-/** Minutes exist only on testnet. On mainnet the unit is always days. */
-const effectiveUnit = (u: Unit): Unit => (IS_MAINNET ? 'days' : u)
+/**
+ * Minutes are for testing. They are always available on testnet. On mainnet they
+ * appear only while VITE_ENABLE_TEST_MINUTES=true (remove that variable to hide them again).
+ */
+const ENABLE_MINUTES = !IS_MAINNET || import.meta.env.VITE_ENABLE_TEST_MINUTES === 'true'
+const effectiveUnit = (u: Unit): Unit => (ENABLE_MINUTES ? u : 'days')
 const unitSeconds = (u: Unit): number => (effectiveUnit(u) === 'minutes' ? 60 : 86400)
 
 function UnitToggle({ value, onChange }: { value: Unit; onChange: (u: Unit) => void }) {
-  if (IS_MAINNET) return null
+  if (!ENABLE_MINUTES) return null
   return (
     <div role="group" aria-label="Unit" className="inline-flex rounded-lg overflow-hidden shrink-0" style={{ border: '1px solid rgba(255,255,255,0.12)' }}>
       {(['days', 'minutes'] as const).map(u => (
@@ -73,6 +77,7 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
     : INTERVAL_OPTIONS
 
   const [acknowledged, setAcknowledged] = useState(false)
+  const [testAck, setTestAck] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [newVaultId, setNewVaultId] = useState<bigint | null>(null)
 
@@ -107,6 +112,12 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
     }
     return visiblePendingOptions[pendingIdx]?.seconds ?? 60
   }, [isCustomPending, pendingIdx, customPendingDays, customPendingUnit, visiblePendingOptions])
+
+  // Minutes chosen on mainnet: extra confirmation, because release is final.
+  const usingMinutes =
+    (isCustomInterval && effectiveUnit(customUnit) === 'minutes') ||
+    (isCustomPending && effectiveUnit(customPendingUnit) === 'minutes')
+  const needsTestAck = IS_MAINNET && usingMinutes
 
   // Deadline preview
   const deadlineDate = useMemo(
@@ -148,6 +159,7 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
       const max = effectiveUnit(customPendingUnit) === 'minutes' ? 30 * 24 * 60 : 30
       if (isNaN(d) || d < 1 || d > max) return `Custom release delay must be between 1 ${effectiveUnit(customPendingUnit) === 'minutes' ? 'minute and 43,200 minutes (30 days)' : 'and 30 days'}.`
     }
+    if (needsTestAck && !testAck) return 'Please confirm the test-mode notice before creating a vault.'
     if (!acknowledged) return 'Please confirm the acknowledgement before creating a vault.'
     return null
   }
@@ -298,7 +310,7 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
               </div>
               <UnitToggle value={customUnit} onChange={setCustomUnit} />
               <span className="text-xs text-[var(--muted)]">
-                {IS_MAINNET ? 'whole days, min 1' : 'whole number, min 1 (minutes are for testing)'}
+                {!ENABLE_MINUTES ? 'whole days, min 1' : 'whole number, min 1 (minutes are for testing)'}
               </span>
             </div>
           )}
@@ -382,11 +394,31 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
               </div>
               <UnitToggle value={customPendingUnit} onChange={setCustomPendingUnit} />
               <span className="text-xs text-[var(--muted)]">
-                {IS_MAINNET ? '1–30 days' : effectiveUnit(customPendingUnit) === 'minutes' ? '1 to 43,200 minutes' : '1–30 days'}
+                {!ENABLE_MINUTES ? '1–30 days' : effectiveUnit(customPendingUnit) === 'minutes' ? '1 to 43,200 minutes' : '1–30 days'}
               </span>
             </div>
           )}
         </div>
+
+        {needsTestAck && (
+          <label style={{
+            display: 'flex', alignItems: 'flex-start', gap: 10, cursor: 'pointer',
+            padding: '10px 14px', borderRadius: 10,
+            border: `1px solid ${testAck ? 'rgba(251,191,36,0.55)' : 'rgba(251,191,36,0.35)'}`,
+            background: 'rgba(251,191,36,0.08)',
+          }}>
+            <input
+              type="checkbox"
+              checked={testAck}
+              onChange={e => setTestAck(e.target.checked)}
+              style={{ marginTop: 2, accentColor: '#fbbf24', width: 15, height: 15, flexShrink: 0, cursor: 'pointer' }}
+            />
+            <span className="text-xs" style={{ color: '#fde68a', lineHeight: 1.6 }}>
+              <strong>Test mode on mainnet.</strong> A period measured in minutes lets anyone start and finalize a release within minutes, and a finalized release cannot be undone.
+              I am using a very small amount only.
+            </span>
+          </label>
+        )}
 
         {/* Acknowledgement */}
         <label style={{
