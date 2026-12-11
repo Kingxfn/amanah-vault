@@ -71,6 +71,7 @@ export function formatCountdown(secondsLeft: number): string {
 
 export function parseOnchainError(err: unknown): string {
   const msg = (err as { message?: string })?.message?.toLowerCase() ?? ''
+  if (msg.includes('address') && (msg.includes('invalid') || msg.includes('checksum'))) return 'One of the beneficiary addresses is not valid. Check it for typos.'
   if (msg.includes('user rejected') || msg.includes('user denied')) return 'Transaction cancelled.'
   if (msg.includes('insufficient funds') || msg.includes('exceeds balance')) return 'Insufficient USDC balance.'
   if (msg.includes('notoverdue')) return 'The check-in period has not elapsed yet.'

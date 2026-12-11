@@ -1,3 +1,4 @@
+import { readVaultFromUrl } from './share'
 import { useState } from 'react'
 import { useAccount, useConfig, useConnect, useDisconnect, useReadContract } from 'wagmi'
 import { injected } from 'wagmi/connectors'
@@ -411,7 +412,9 @@ function StatCard({
 
 // ─── Root App ─────────────────────────────────────────────────────────────────
 export default function App() {
-  const [page, setPage] = useState<Page>('summary')
+  // A link like /?vault=6 opens Vault Lookup with that vault already searched.
+  const [lookupId, setLookupId] = useState<bigint | null>(() => readVaultFromUrl())
+  const [page, setPage] = useState<Page>(() => (readVaultFromUrl() !== null ? 'release' : 'summary'))
 
   return (
     <div style={{
@@ -464,7 +467,7 @@ export default function App() {
           overflowY: 'auto',
         }}>
           {page === 'summary' && <Dashboard onNavigate={setPage} />}
-          {page === 'vaults'  && <ChainGuard><MyVaults /></ChainGuard>}
+          {page === 'vaults'  && <ChainGuard><MyVaults onOpenLookup={id => { setLookupId(id); setPage('release') }} /></ChainGuard>}
           {page === 'create'  && (
             <ChainGuard>
               <div style={{ maxWidth: 540 }}>
@@ -476,13 +479,16 @@ export default function App() {
                   Set your beneficiaries, shares, and check-in interval. The vault is created onchain immediately.
                 </p>
                 <div style={{ ...glowCard('blue') }}>
-                  <CreateVaultForm onCreated={() => setPage('vaults')} />
+                  <CreateVaultForm
+                    onOpenLookup={id => { setLookupId(id); setPage('release') }}
+                    onGoVaults={() => setPage('vaults')}
+                  />
                 </div>
               </div>
             </ChainGuard>
           )}
           {page === 'inherit' && <ChainGuard><InheritancePage /></ChainGuard>}
-          {page === 'release' && <ChainGuard><ReleasePage /></ChainGuard>}
+          {page === 'release' && <ChainGuard><ReleasePage key={lookupId?.toString() ?? 'none'} initialVaultId={lookupId ?? undefined} /></ChainGuard>}
           {page === 'howto'   && <HowItWorksPage />}
         </main>
 

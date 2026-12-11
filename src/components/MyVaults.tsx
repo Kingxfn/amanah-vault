@@ -8,7 +8,7 @@ import { CreateVaultForm } from './CreateVaultForm'
 import { ChainGuard } from './ChainGuard'
 import { Vault, PlusCircle } from 'lucide-react'
 
-export function MyVaults() {
+export function MyVaults({ onOpenLookup }: { onOpenLookup?: (id: bigint) => void } = {}) {
   const { address, isConnected } = useAccount()
   const [showCreate, setShowCreate] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -53,7 +53,10 @@ export function MyVaults() {
       {showCreate && (
         <div className="card card-blue">
           <h3 className="display text-lg font-semibold text-[var(--ink)] mb-4">Create a vault</h3>
-          <CreateVaultForm onCreated={() => { setShowCreate(false); setRefreshKey(k => k + 1) }} />
+          <CreateVaultForm
+            onOpenLookup={onOpenLookup}
+            onGoVaults={() => { setShowCreate(false); setRefreshKey(k => k + 1) }}
+          />
         </div>
       )}
 

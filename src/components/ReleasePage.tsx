@@ -16,10 +16,10 @@ const USDC_ADDRESS = (getUsdc(CHAIN_ID)?.address ?? '0x3600000000000000000000000
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
 
-export function ReleasePage() {
+export function ReleasePage({ initialVaultId }: { initialVaultId?: bigint } = {}) {
   const { address } = useAccount()
-  const [vaultIdInput, setVaultIdInput] = useState('')
-  const [vaultId, setVaultId] = useState<bigint | null>(null)
+  const [vaultIdInput, setVaultIdInput] = useState(() => (initialVaultId ? initialVaultId.toString() : ''))
+  const [vaultId, setVaultId] = useState<bigint | null>(() => initialVaultId ?? null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [txError, setTxError] = useState<string | null>(null)

@@ -6,6 +6,7 @@ import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from '@/contract'
 import { INTERVAL_OPTIONS, PENDING_WINDOW_OPTIONS, parseOnchainError, txExplorerUrl, EXPLORER_BASE } from '@/utils'
 import { TxResult } from './TxResult'
 import { ChainGuard } from './ChainGuard'
+import { VaultCreatedCard } from './VaultCreatedCard'
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
 
@@ -50,7 +51,7 @@ function UnitToggle({ value, onChange }: { value: Unit; onChange: (u: Unit) => v
   )
 }
 
-export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
+export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (id: bigint) => void; onGoVaults?: () => void }) {
   const { isConnected } = useAccount()
 
   // Beneficiaries
@@ -178,9 +179,21 @@ export function CreateVaultForm({ onCreated }: { onCreated?: () => void }) {
         BigInt(pendingWindowSeconds),
       ],
     }, {
-      onSuccess: () => { onCreated?.() },
       onError: (e) => setError(parseOnchainError(e)),
     })
+  }
+
+  // Stay on this screen after creating, so the owner sees and can share the vault ID.
+  if (isSuccess && newVaultId !== null) {
+    return (
+      <VaultCreatedCard
+        vaultId={newVaultId}
+        txHash={hash}
+        onOpenLookup={id => onOpenLookup?.(id)}
+        onGoVaults={() => onGoVaults?.()}
+        onCreateAnother={() => { reset(); setNewVaultId(null) }}
+      />
+    )
   }
 
   return (

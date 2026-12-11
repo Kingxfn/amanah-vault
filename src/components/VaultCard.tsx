@@ -9,7 +9,8 @@ import {
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
 import { VaultHistoryPanel } from './VaultHistoryPanel'
-import { RefreshCw, ExternalLink, ChevronDown, ChevronUp, Users, CalendarPlus, History, Copy, Check } from 'lucide-react'
+import { copyText, vaultShareMessage } from '@/share'
+import { RefreshCw, ExternalLink, ChevronDown, ChevronUp, Users, CalendarPlus, History, Copy, Check, Share2 } from 'lucide-react'
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
 
@@ -44,6 +45,7 @@ function CopyButton({ text }: { text: string }) {
 export function VaultCard({ vaultId }: Props) {
   const { address } = useAccount()
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
+  const [shared, setShared] = useState(false)
   const [activeTab, setActiveTab] = useState<ActionTab>(null)
   const [amountInput, setAmountInput] = useState('')
   const [txError, setTxError] = useState<string | null>(null)
@@ -217,14 +219,19 @@ export function VaultCard({ vaultId }: Props) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-widest text-[var(--muted)]">Vault</span>
-            <span style={{
-              fontSize: 11, fontFamily: 'JetBrains Mono, monospace',
-              background: 'rgba(10,16,36,0.80)', border: '1px solid rgba(255,255,255,0.09)',
-              borderRadius: 5, padding: '1px 6px', color: '#b8cfeb',
-            }}>
-              #{vaultId.toString()}
+            <span className="display font-extrabold tabular-nums text-[var(--ink)]" style={{ fontSize: 22, lineHeight: 1.1 }}>
+              Vault #{vaultId.toString()}
             </span>
+            <button
+              type="button"
+              onClick={() => { void copyText(vaultShareMessage(vaultId)).then(ok => { if (ok) { setShared(true); setTimeout(() => setShared(false), 1800) } }) }}
+              className="text-xs text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex items-center gap-1 rounded px-1.5 py-0.5"
+              style={{ border: '1px solid rgba(255,255,255,0.12)' }}
+              title="Copy the vault ID and a message to send to your family"
+            >
+              {shared ? <Check size={11} /> : <Share2 size={11} />}
+              {shared ? 'Copied' : 'Share'}
+            </button>
           </div>
           <div className="mt-0.5 flex items-center gap-2">
             <span className={`text-xs font-semibold ${statusColor}`}>{statusLabel}</span>
