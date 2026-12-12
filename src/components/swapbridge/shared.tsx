@@ -9,7 +9,7 @@ export const SWAP_TOKENS = ['NATIVE', 'USDT', 'USDC', 'DAI', 'WETH', 'WBTC', 'PY
 export type SwapTokenSymbol = (typeof SWAP_TOKENS)[number]
 
 export const tokenLabel = (token: string, chain?: KitChain): string =>
-  token === 'NATIVE' ? (chain ? `${chain.nativeSymbol} (native)` : 'Native coin') : token
+  token === 'NATIVE' ? (chain ? `${chain.nativeSymbol} (native)` : 'Native coin') : token === 'CIRBTC' ? 'cirBTC' : token
 
 /** Keeps long fee decimals readable, for example 0.00005457681874941 becomes 0.0000545768. */
 export const fmt = (value: string | number | null | undefined): string => {
@@ -114,7 +114,7 @@ const floorDecimals = (value: string, places = 8): string => {
 }
 
 /** The "You pay" box of a swap screen: amount, token, what the wallet holds, and a Max button. */
-export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount, holdings, loading }: {
+export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount, holdings, loading, labelFor }: {
   label: string
   chain?: KitChain
   tokens: readonly string[]
@@ -124,7 +124,10 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
   onAmount: (value: string) => void
   holdings: Record<string, Holding> | null
   loading: boolean
+  /** Optional names for tokens, for example wETH instead of WETH on the bridge. */
+  labelFor?: (token: string) => string
 }) {
+  const name = (t: string) => (labelFor ? labelFor(t) : t === 'NATIVE' ? (chain?.nativeSymbol ?? 'Native') : tokenLabel(t, chain))
   const held = holdings?.[token]
   const nonZero = holdings ? Object.entries(holdings).filter(([, h]) => h.raw > 0n) : []
 
@@ -145,7 +148,7 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
         <span className="label-sm">{label}</span>
         <span className="text-[11px] text-[var(--muted)] flex items-center gap-2">
           {loading ? 'Checking your balance…' : held ? (
-            <>Balance: <strong className="text-[var(--ink-2)] tabular-nums">{held.text}</strong> {token === 'NATIVE' ? chain?.nativeSymbol : token}</>
+            <>Balance: <strong className="text-[var(--ink-2)] tabular-nums">{held.text}</strong> {name(token)}</>
           ) : holdings ? 'Balance not shown for this token' : ''}
           {held && held.raw > 0n && (
             <button type="button" onClick={setMax} className="font-semibold text-[var(--accent-hover)] hover:underline">Max</button>
@@ -159,7 +162,7 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
         />
         <select className="input" style={{ width: 'auto', maxWidth: '55%' }} value={token} onChange={e => onToken(e.target.value)} aria-label="Token">
           {tokens.map(t => (
-            <option key={t} value={t}>{tokenLabel(t, chain)}{holdings?.[t] ? ` · ${holdings[t].text}` : ''}</option>
+            <option key={t} value={t}>{labelFor ? labelFor(t) : tokenLabel(t, chain)}{holdings?.[t] ? ` · ${holdings[t].text}` : ''}</option>
           ))}
         </select>
       </div>
@@ -169,7 +172,7 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
           In your wallet on {chain?.label}:{' '}
           {nonZero.length > 0
             ? nonZero.map(([sym, h], i) => (
-              <span key={sym}>{i > 0 ? ' · ' : ''}<span className="text-[var(--ink-2)] tabular-nums">{h.text}</span> {sym === 'NATIVE' ? chain?.nativeSymbol : sym}</span>
+              <span key={sym}>{i > 0 ? ' · ' : ''}<span className="text-[var(--ink-2)] tabular-nums">{h.text}</span> {name(sym)}</span>
             ))
             : 'no tokens found'}
         </p>

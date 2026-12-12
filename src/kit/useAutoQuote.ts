@@ -43,7 +43,8 @@ export function useAutoQuote<T>({ enabled, key, run }: { enabled: boolean; key: 
   const match = stored !== null && stored.key === key
   return {
     quote: match ? stored.value : null,
-    quotedAt: match ? stored.at : 0,
+    /** True when the quote on screen is older than the given age, so it should not be confirmed. */
+    isStale: (maxAgeMs: number): boolean => !match || Date.now() - stored.at > maxAgeMs,
     quoting: enabled && quoting,
     error: enabled && failure !== null && failure.key === key ? failure.message : null,
     refresh: () => setTick(t => t + 1),

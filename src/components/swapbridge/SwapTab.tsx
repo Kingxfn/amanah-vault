@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import {
   kit, listChains, txUrl, friendlyKitError, asChain, asToken, rememberSwap, recallSwap, forgetSwap,
-  ARC_CHAIN, IS_MAINNET, type SwapRequest, type SwapQuote, type BridgeQuote, type BridgeOutcome, type SwapOutcome, type SwapFinal,
+  ARC_CHAIN, IS_MAINNET, buildBridgeParams, BRIDGE_ALIAS, type SwapRequest, type SwapQuote, type BridgeQuote, type BridgeOutcome, type SwapOutcome, type SwapFinal,
 } from '@/kit/kit'
 import { useKitAdapter } from '@/kit/useKitAdapter'
 import { useBalances } from '@/kit/useBalances'
@@ -14,8 +14,8 @@ import {
 } from './shared'
 
 type Reviewed =
-  | { mode: 'swap'; key: string; at: number; account: string; fromId: string; request: SwapRequest; quote: SwapQuote }
-  | { mode: 'bridge'; key: string; at: number; account: string; fromId: string; amount: string; quote: BridgeQuote }
+  | { mode: 'swap'; key: string; account: string; fromId: string; request: SwapRequest; quote: SwapQuote }
+  | { mode: 'bridge'; key: string; account: string; fromId: string; amount: string; quote: BridgeQuote }
 
 type Outcome =
   | { mode: 'swap'; fromId: string; toId: string; outSymbol: string; settled: boolean; result: SwapOutcome; final: SwapFinal | null }
@@ -58,13 +58,16 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
   const token = tokensIn.includes(tokenIn) ? tokenIn : tokensIn[0]
   const outChoices = sameChain ? tokensOut.filter(t => t !== token) : tokensOut
   const safeOut = outChoices.includes(tokenOut) ? tokenOut : outChoices[0]
-  // USDC to USDC across chains goes over Circle's own CCTP bridge, which is faster and cheaper than a swap.
-  const mode: 'swap' | 'bridge' = token === 'USDC' && safeOut === 'USDC' && !sameChain && bridgeIds.has(fromId) && bridgeIds.has(toId) ? 'bridge' : 'swap'
+  // The same coin on another chain (USDC, EURC, cirBTC) goes over Circle's own bridge, which is cheaper and keeps
+  // it the real coin. Anything else is a swap. Canonical WETH is not Circle's wETH, so it always swaps.
+  const sameAsset = token === safeOut && !sameChain && token !== 'WETH' && Boolean(BRIDGE_ALIAS[token])
+  const routable = token === 'USDC' ? bridgeIds.has(fromId) && bridgeIds.has(toId) : Boolean(from?.cctpx && to?.cctpx)
+  const mode: 'swap' | 'bridge' = sameAsset && routable ? 'bridge' : 'swap'
   const key = `${mode}|${fromId}|${toId}|${token}|${safeOut}|${amount}|${slippage}|${address ?? ''}`
   const canQuote = isConnected && !!from && !!to && !!safeOut && isValidAmount(amount) && busy === null
 
   // The quote appears by itself as soon as the inputs are valid; nothing is sent and the wallet is not asked.
-  const { quote: reviewed, quotedAt, quoting, error: quoteError } = useAutoQuote<Reviewed>({
+  const { quote: reviewed, isStale, quoting, error: quoteError } = useAutoQuote<Reviewed>({
     enabled: canQuote,
     key,
     run: async () => {
@@ -77,14 +80,10 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
           ...(sameChain ? {} : { to: { chain: asChain(toId), recipientAddress: address } }),
         }
         const quote = await kit.estimateSwap({ from: { adapter, chain: asChain(from.id) }, ...request })
-        return { mode: 'swap', key, at: Date.now(), account: address, fromId: from.id, request, quote }
+        return { mode: 'swap', key, account: address, fromId: from.id, request, quote }
       }
-      const quote = await kit.estimateBridge({
-        from: { adapter, chain: asChain(from.id) },
-        to: { chain: asChain(toId), recipientAddress: address, useForwarder: true },
-        amount: amount.trim(),
-      })
-      return { mode: 'bridge', key, at: Date.now(), account: address, fromId: from.id, amount: amount.trim(), quote }
+      const quote = await kit.estimateBridge(buildBridgeParams({ token, from, to: to as NonNullable<typeof to>, amount: amount.trim(), speed: 'FAST', adapter, recipient: address }))
+      return { mode: 'bridge', key, account: address, fromId: from.id, amount: amount.trim(), quote }
     },
   })
   const fresh = reviewed !== null
@@ -92,7 +91,7 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
   async function confirm() {
     if (!reviewed || !from) return
     if (!fresh) { setError('Your inputs changed. Review the quote again.'); return }
-    if (Date.now() - quotedAt > QUOTE_LIFETIME_MS) { setError('This quote is more than a minute and a half old. Review it again.'); return }
+    if (isStale(QUOTE_LIFETIME_MS)) { setError('This quote is more than a minute and a half old. Review it again.'); return }
     if (address !== reviewed.account) { setError('Your wallet account changed. Review the quote again.'); return }
     setError(null); setBusy('send'); setProgress('Confirm in your wallet…')
     try {
@@ -110,11 +109,7 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
         setOutcome({ mode: 'swap', fromId: from.id, toId, outSymbol: safeOut, settled, result, final })
       } else {
         setProgress('Confirm each step in your wallet. A transfer usually takes under a minute.')
-        const result = await kit.bridge({
-          from: { adapter, chain: asChain(from.id) },
-          to: { chain: asChain(toId), recipientAddress: reviewed.account, useForwarder: true },
-          amount: reviewed.amount,
-        })
+        const result = await kit.bridge(buildBridgeParams({ token, from, to: to as NonNullable<typeof to>, amount: reviewed.amount, speed: 'FAST', adapter, recipient: reviewed.account }))
         setOutcome({ mode: 'bridge', fromId: from.id, toId, result })
       }
       setAmount('')
@@ -144,7 +139,7 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
   return (
     <div className="space-y-4">
       {!IS_MAINNET && (
-        <Notice tone="info">This is a test network. Swaps only work on mainnet, so here you can bridge test USDC to Arc Testnet.</Notice>
+        <Notice tone="info">This is a test network. Swaps only work on mainnet, so here you can only swap on Arc Testnet. Use the Bridge tab to move test USDC between test networks.</Notice>
       )}
       {saved && !outcome && (
         <Notice tone="info">
@@ -215,8 +210,8 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
             </div>
           ) : (
             <div className="space-y-1.5">
-              <Row label="You send" value={`${reviewed.amount} USDC on ${from?.label}`} />
-              <Row label="You receive" value={`about ${reviewed.amount} USDC on ${to?.label}, minus the fees below`} />
+              <Row label="You send" value={`${reviewed.amount} ${tokenLabel(token, from)} on ${from?.label}`} />
+              <Row label="You receive" value={`about ${reviewed.amount} ${tokenLabel(token, to)} on ${to?.label}, minus the fees below`} />
               {reviewed.quote.gasFees.filter(g => g.fees).map((g, i) => (
                 <Row key={i} label={`Network fee (${g.name})`} value={`${fmt(g.fees?.fee)} ${g.token}`} />
               ))}
@@ -238,7 +233,7 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
               ? <><Loader2 size={15} className="animate-spin" />{progress || 'Working…'}</>
               : reviewed.mode === 'swap'
                 ? `Swap ${reviewed.request.amountIn} ${tokenLabel(String(reviewed.request.tokenIn), from)} to ${safeOut}${sameChain ? '' : ` on ${to?.label}`}`
-                : `Bridge ${reviewed.amount} USDC to ${to?.label}`}
+                : `Bridge ${reviewed.amount} ${tokenLabel(token, from)} to ${to?.label}`}
           </button>
         </div>
       )}
@@ -266,7 +261,7 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
             )
           ) : outcome.result.state === 'success' ? (
             <>
-              <Notice tone="ok">Done. About {outcome.result.amount} USDC arrived on {destChain?.label} in your wallet.</Notice>
+              <Notice tone="ok">Done. About {outcome.result.amount} {tokenLabel(token, destChain)} arrived on {destChain?.label} in your wallet.</Notice>
               <div className="flex flex-wrap gap-4">
                 {outcome.result.steps.filter(st => st.txHash).map((st, i) => <ExplorerLink key={i} href={st.explorerUrl ?? null} label={st.name} />)}
               </div>

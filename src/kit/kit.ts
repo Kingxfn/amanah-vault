@@ -25,6 +25,8 @@ export interface KitChain {
   rpcUrls: string[]
   /** True when Circle can submit the final mint, so the wallet never has to switch back. */
   forwarderDestination: boolean
+  /** True when this chain can carry Circle's CCTPx tokens (EURC, cirBTC, wETH). The SDK still checks each route. */
+  cctpx: boolean
   /** Token contracts we can read a balance from on this chain. */
   tokens: Record<string, { address: string; decimals: number }>
 }
@@ -40,6 +42,7 @@ interface RawChain {
   rpcEndpoints: readonly string[]
   nativeCurrency: { name: string; symbol: string; decimals: number }
   cctp?: { forwarderSupported?: { destination?: boolean } } | null
+  cctpx?: unknown
   usdcAddress?: string | null
   usdtAddress?: string | null
   eurcAddress?: string | null
@@ -50,7 +53,11 @@ interface RawChain {
  * chain. Each address was checked on its chain (the contract reports the expected symbol).
  */
 const KNOWN_TOKENS: Record<string, Record<string, { address: string; decimals: number }>> = {
+  Arc: {
+    CIRBTC: { address: '0x171a4217b86a807a64eb94757db6849fb4bdbaa0', decimals: 8 },
+  },
   Ethereum: {
+    CIRBTC: { address: '0x72dfb2e44f59c5ad2bafe84314e5b99a7cd5075e', decimals: 8 },
     DAI: { address: '0x6B175474E89094C44Da98b954EedeAC495271d0F', decimals: 18 },
     WETH: { address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', decimals: 18 },
     WBTC: { address: '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599', decimals: 8 },
@@ -105,6 +112,7 @@ export function listChains(op: Operation): KitChain[] {
       explorerUrl: c.explorerUrl,
       rpcUrls: [...c.rpcEndpoints],
       forwarderDestination: c.cctp?.forwarderSupported?.destination === true,
+      cctpx: Boolean(c.cctpx),
       tokens: tokensFor(c),
     }))
   const rank = (id: string) => {
@@ -170,4 +178,29 @@ export function recallSwap(): { txHash: string; chainIn: string; chainOut: strin
 
 export function forgetSwap(): void {
   try { localStorage.removeItem(LAST_SWAP_KEY) } catch { /* ignore */ }
+}
+
+/** Names the bridge uses for each token (case matters: "cirBTC" and "wETH", not "CIRBTC" or "WETH"). */
+export const BRIDGE_ALIAS: Record<string, string> = { USDC: 'USDC', EURC: 'EURC', CIRBTC: 'cirBTC', WETH: 'wETH' }
+export const BRIDGE_TOKENS = ['USDC', 'EURC', 'CIRBTC', 'WETH'] as const
+
+export type BridgeRequest = Parameters<typeof kit.bridge>[0]
+export type KitAdapter = Parameters<typeof kit.swap>[0]['from']['adapter']
+
+/**
+ * The bridge call for one token. USDC goes over CCTP, and Circle submits the final mint when it can
+ * so the wallet never has to switch back. EURC, cirBTC and wETH go over CCTPx, where Circle's relayer
+ * finishes the transfer and the fee is paid in the source chain's native coin.
+ */
+export function buildBridgeParams(a: {
+  token: string; from: KitChain; to: KitChain; amount: string; speed: 'FAST' | 'SLOW'; adapter: KitAdapter; recipient: string
+}): BridgeRequest {
+  const alias = BRIDGE_ALIAS[a.token] ?? 'USDC'
+  const base = { from: { adapter: a.adapter, chain: a.from.id }, amount: a.amount, config: { transferSpeed: a.speed } }
+  if (alias === 'USDC') {
+    return (a.to.forwarderDestination
+      ? { ...base, to: { chain: a.to.id, recipientAddress: a.recipient, useForwarder: true } }
+      : { ...base, to: { adapter: a.adapter, chain: a.to.id } }) as unknown as BridgeRequest
+  }
+  return { ...base, token: alias, to: { adapter: a.adapter, chain: a.to.id } } as unknown as BridgeRequest
 }
