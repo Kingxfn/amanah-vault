@@ -1,7 +1,7 @@
 import { readVaultFromUrl } from './share'
 import { useState } from 'react'
-import { useAccount, useConfig, useConnect, useDisconnect, useReadContract } from 'wagmi'
-import { injected } from 'wagmi/connectors'
+import { useAccount, useConfig, useDisconnect, useReadContract } from 'wagmi'
+import { WalletPicker } from './components/WalletPicker'
 import {
   ExternalLink, Vault, PlusCircle, BookOpen, Send,
   CheckCircle2, Clock, Layers, Zap, Shield,
@@ -46,7 +46,6 @@ const glowCard = (accent: 'blue' | 'purple' | 'teal'): React.CSSProperties => {
 // ─── Top wallet bar ────────────────────────────────────────────────────────────
 function WalletBar() {
   const { address, isConnected } = useAccount()
-  const { connect, isPending } = useConnect()
   const { disconnectAsync } = useDisconnect()
   const config = useConfig()
 
@@ -136,21 +135,7 @@ function WalletBar() {
             Disconnect
           </button>
         ) : (
-          <button
-            onClick={() => connect({ connector: injected() })}
-            disabled={isPending}
-            style={{
-              background: 'linear-gradient(135deg,#3b82f6,#8b5cf6)',
-              border: 'none', borderRadius: 9, padding: '7px 16px',
-              fontSize: 13, fontWeight: 600, color: '#fff',
-              cursor: isPending ? 'not-allowed' : 'pointer',
-              opacity: isPending ? 0.6 : 1,
-              fontFamily: 'inherit',
-              boxShadow: '0 3px 12px rgba(59,130,246,0.30)',
-            }}
-          >
-            {isPending ? 'Connecting…' : 'Connect Wallet'}
-          </button>
+          <WalletPicker />
         )}
       </div>
     </div>
