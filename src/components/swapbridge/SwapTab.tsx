@@ -1,93 +1,190 @@
 import { useMemo, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { kit, listChains, txUrl, friendlyKitError, asChain, asToken, ARC_CHAIN, IS_MAINNET, type SwapRequest, type SwapQuote, type SwapOutcome } from '@/kit/kit'
+import {
+  kit, listChains, txUrl, friendlyKitError, asChain, asToken, rememberSwap, recallSwap, forgetSwap,
+  ARC_CHAIN, IS_MAINNET, type SwapRequest, type SwapQuote, type BridgeQuote, type BridgeOutcome, type SwapOutcome, type SwapFinal,
+} from '@/kit/kit'
 import { useKitAdapter } from '@/kit/useKitAdapter'
 import { useBalances } from '@/kit/useBalances'
 import { useAutoQuote } from '@/kit/useAutoQuote'
 import { WalletPicker } from '../WalletPicker'
-import { ChainSelect, PayBox, ReceiveBox, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel, pillStyle, fmt } from './shared'
+import {
+  ChainSelect, PayBox, ReceiveBox, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
+  pillStyle, fmt,
+} from './shared'
+
+type Reviewed =
+  | { mode: 'swap'; key: string; at: number; account: string; fromId: string; request: SwapRequest; quote: SwapQuote }
+  | { mode: 'bridge'; key: string; at: number; account: string; fromId: string; amount: string; quote: BridgeQuote }
+
+type Outcome =
+  | { mode: 'swap'; fromId: string; toId: string; outSymbol: string; settled: boolean; result: SwapOutcome; final: SwapFinal | null }
+  | { mode: 'bridge'; fromId: string; toId: string; result: BridgeOutcome }
 
 /** On Arc the swap service accepts only these three tokens. */
 const ARC_TOKENS = ['USDC', 'EURC', 'CIRBTC'] as const
 const QUOTE_LIFETIME_MS = 90_000
+const SLIPPAGE_OPTIONS = [50, 100, 300]
 
-interface Reviewed { key: string; at: number; account: string; request: SwapRequest; quote: SwapQuote }
+export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
+  const swapChains = useMemo(() => listChains('swap'), [])
+  const bridgeChains = useMemo(() => listChains('bridge'), [])
+  const everyChain = useMemo(() => [...swapChains, ...bridgeChains], [swapChains, bridgeChains])
+  const { getAdapter, getQuoteAdapter, address, isConnected } = useKitAdapter(everyChain)
 
-export function SwapTab() {
-  const chains = useMemo(() => listChains('swap'), [])
-  const { getAdapter, getQuoteAdapter, address, isConnected } = useKitAdapter(chains)
-  const [chainId, setChainId] = useState(chains.find(c => c.id === ARC_CHAIN)?.id ?? chains[0]?.id ?? '')
-  const [tokenIn, setTokenIn] = useState('USDC')
-  const [tokenOut, setTokenOut] = useState('EURC')
+  // Pay from any chain the kit can swap on (on a test network that is only Arc Testnet).
+  const sources = swapChains
+  const [fromId, setFromId] = useState(() => sources.find(c => c.id !== ARC_CHAIN)?.id ?? sources[0]?.id ?? '')
+  const [toId, setToId] = useState(() => sources.find(c => c.id === ARC_CHAIN)?.id ?? sources[0]?.id ?? '')
+  const [tokenIn, setTokenIn] = useState<string>('NATIVE')
+  const [tokenOut, setTokenOut] = useState<string>('USDC')
   const [amount, setAmount] = useState('')
   const [slippage, setSlippage] = useState(50)
   const [busy, setBusy] = useState<'send' | null>(null)
+  const [progress, setProgress] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<{ result: SwapOutcome; chainId: string } | null>(null)
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [saved] = useState(() => recallSwap())
+  const [statusText, setStatusText] = useState('')
   const [refresh, setRefresh] = useState(0)
 
-  const chain = chains.find(c => c.id === chainId)
-  const { holdings, loading: loadingBalances } = useBalances(chain, address, refresh)
-  const tokens: readonly string[] = chainId === ARC_CHAIN ? ARC_TOKENS : SWAP_TOKENS
-  const safeIn = tokens.includes(tokenIn) ? tokenIn : tokens[0]
-  const safeOut = tokens.includes(tokenOut) && tokenOut !== safeIn ? tokenOut : tokens.find(t => t !== safeIn) ?? tokens[0]
-  const key = `${chainId}|${safeIn}|${safeOut}|${amount}|${slippage}|${address ?? ''}`
-  const canQuote = isConnected && !!chain && isValidAmount(amount) && safeIn !== safeOut && busy === null
+  const from = sources.find(c => c.id === fromId)
+  const to = sources.find(c => c.id === toId)
+  const { holdings, loading: loadingBalances } = useBalances(from, address, refresh)
+  const bridgeIds = useMemo(() => new Set(bridgeChains.map(c => c.id)), [bridgeChains])
+  const sameChain = fromId === toId
+  const tokensIn: readonly string[] = fromId === ARC_CHAIN ? ARC_TOKENS : SWAP_TOKENS
+  const tokensOut: readonly string[] = toId === ARC_CHAIN ? ARC_TOKENS : SWAP_TOKENS
+  const token = tokensIn.includes(tokenIn) ? tokenIn : tokensIn[0]
+  const outChoices = sameChain ? tokensOut.filter(t => t !== token) : tokensOut
+  const safeOut = outChoices.includes(tokenOut) ? tokenOut : outChoices[0]
+  // USDC to USDC across chains goes over Circle's own CCTP bridge, which is faster and cheaper than a swap.
+  const mode: 'swap' | 'bridge' = token === 'USDC' && safeOut === 'USDC' && !sameChain && bridgeIds.has(fromId) && bridgeIds.has(toId) ? 'bridge' : 'swap'
+  const key = `${mode}|${fromId}|${toId}|${token}|${safeOut}|${amount}|${slippage}|${address ?? ''}`
+  const canQuote = isConnected && !!from && !!to && !!safeOut && isValidAmount(amount) && busy === null
 
+  // The quote appears by itself as soon as the inputs are valid; nothing is sent and the wallet is not asked.
   const { quote: reviewed, quotedAt, quoting, error: quoteError } = useAutoQuote<Reviewed>({
     enabled: canQuote,
     key,
     run: async () => {
-      if (!chain || !address) throw new Error('Connect your wallet first.')
-      const adapter = await getQuoteAdapter(chain)
-      const request: SwapRequest = { tokenIn: asToken(safeIn), tokenOut: asToken(safeOut), amountIn: amount.trim(), config: { slippageBps: slippage } }
-      const quote = await kit.estimateSwap({ from: { adapter, chain: asChain(chain.id) }, ...request })
-      return { key, at: Date.now(), account: address, request, quote }
+      if (!from || !address) throw new Error('Connect your wallet first.')
+      const adapter = await getQuoteAdapter(from)
+      if (mode === 'swap') {
+        const request: SwapRequest = {
+          tokenIn: asToken(token), tokenOut: asToken(safeOut), amountIn: amount.trim(),
+          config: { slippageBps: slippage },
+          ...(sameChain ? {} : { to: { chain: asChain(toId), recipientAddress: address } }),
+        }
+        const quote = await kit.estimateSwap({ from: { adapter, chain: asChain(from.id) }, ...request })
+        return { mode: 'swap', key, at: Date.now(), account: address, fromId: from.id, request, quote }
+      }
+      const quote = await kit.estimateBridge({
+        from: { adapter, chain: asChain(from.id) },
+        to: { chain: asChain(toId), recipientAddress: address, useForwarder: true },
+        amount: amount.trim(),
+      })
+      return { mode: 'bridge', key, at: Date.now(), account: address, fromId: from.id, amount: amount.trim(), quote }
     },
   })
   const fresh = reviewed !== null
 
   async function confirm() {
-    if (!reviewed || !chain) return
+    if (!reviewed || !from) return
     if (!fresh) { setError('Your inputs changed. Review the quote again.'); return }
     if (Date.now() - quotedAt > QUOTE_LIFETIME_MS) { setError('This quote is more than a minute and a half old. Review it again.'); return }
     if (address !== reviewed.account) { setError('Your wallet account changed. Review the quote again.'); return }
-    setError(null); setBusy('send')
+    setError(null); setBusy('send'); setProgress('Confirm in your wallet…')
     try {
-      const adapter = await getAdapter(chain)
-      const result = await kit.swap({ from: { adapter, chain: asChain(chain.id) }, ...reviewed.request })
-      setDone({ result, chainId: chain.id })
+      const adapter = await getAdapter(from)
+      if (reviewed.mode === 'swap') {
+        const result = await kit.swap({ from: { adapter, chain: asChain(from.id) }, ...reviewed.request })
+        rememberSwap(result)
+        const settled = result.progress.status === 'DONE'
+        if (!settled) setProgress(`Swap sent. Waiting for the funds to arrive on ${to?.label ?? 'the other chain'}…`)
+        const final = settled ? null : await kit.waitForSwap({
+          result,
+          onProgress: s => setProgress(s.progress.substatusMessage ?? s.progress.substatus ?? s.progress.status),
+        }).catch(() => null)
+        if (settled || final?.progress.status === 'DONE') forgetSwap()
+        setOutcome({ mode: 'swap', fromId: from.id, toId, outSymbol: safeOut, settled, result, final })
+      } else {
+        setProgress('Confirm each step in your wallet. A transfer usually takes under a minute.')
+        const result = await kit.bridge({
+          from: { adapter, chain: asChain(from.id) },
+          to: { chain: asChain(toId), recipientAddress: reviewed.account, useForwarder: true },
+          amount: reviewed.amount,
+        })
+        setOutcome({ mode: 'bridge', fromId: from.id, toId, result })
+      }
       setAmount('')
       setRefresh(r => r + 1)
     } catch (e) {
       setError(friendlyKitError(e))
     } finally {
-      setBusy(null)
+      setBusy(null); setProgress('')
     }
   }
 
+  async function checkSaved() {
+    if (!saved) return
+    setStatusText('Checking…')
+    try {
+      const s = await kit.waitForSwap({ txHash: saved.txHash, chainIn: asChain(saved.chainIn), chainOut: asChain(saved.chainOut) })
+      if (s.progress.status === 'DONE') { forgetSwap(); setStatusText('Done. The funds arrived.') }
+      else setStatusText(`Status: ${s.progress.substatusMessage ?? s.progress.status}`)
+    } catch (e) {
+      setStatusText(friendlyKitError(e))
+    }
+  }
+
+  const sourceChain = outcome ? sources.find(c => c.id === outcome.fromId) : undefined
+  const destChain = outcome ? sources.find(c => c.id === outcome.toId) : undefined
+
   return (
     <div className="space-y-4">
-      {!IS_MAINNET && <Notice tone="info">Test network: only Arc Testnet can swap here. Real swaps across other chains work on mainnet.</Notice>}
-      <ChainSelect label="Chain" value={chainId} onChange={setChainId} chains={chains} />
-      {chainId === ARC_CHAIN && <p className="text-[11px] text-[var(--muted)] -mt-2">On Arc you can swap between USDC, EURC and cirBTC.</p>}
+      {!IS_MAINNET && (
+        <Notice tone="info">This is a test network. Swaps only work on mainnet, so here you can bridge test USDC to Arc Testnet.</Notice>
+      )}
+      {saved && !outcome && (
+        <Notice tone="info">
+          A swap you sent earlier may still be arriving.{' '}
+          <button type="button" onClick={() => void checkSaved()} className="underline">Check its status</button>
+          {statusText && <span> {statusText}</span>}
+        </Notice>
+      )}
+
+      <ChainSelect label="From chain" value={fromId} onChange={setFromId} chains={sources} />
       <PayBox
-        label="You pay" chain={chain} tokens={tokens} token={safeIn} onToken={setTokenIn}
+        label="You pay" chain={from} tokens={tokensIn} token={token} onToken={setTokenIn}
         amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances}
       />
-      <ReceiveBox amountText={fresh && reviewed ? fmt(reviewed.quote.estimatedOutput.amount) : quoting ? 'Getting quote…' : '—'}>
+      <ChainSelect label="To chain" value={toId} onChange={setToId} chains={sources} />
+      <ReceiveBox
+        amountText={fresh && reviewed ? fmt(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : quoting ? 'Getting quote…' : '—'}
+        footer={<>Sent to your own wallet{address ? <span className="font-mono"> {address.slice(0, 6)}…{address.slice(-4)}</span> : null} on {to?.label ?? 'the other chain'}. The address cannot be changed here.</>}
+      >
         <select className="input" style={{ width: 'auto' }} value={safeOut} onChange={e => setTokenOut(e.target.value)} aria-label="Token to receive">
-          {tokens.filter(t => t !== safeIn).map(t => <option key={t} value={t}>{tokenLabel(t, chain)}</option>)}
+          {outChoices.map(t => <option key={t} value={t}>{tokenLabel(t, to)}</option>)}
         </select>
       </ReceiveBox>
-      <div className="space-y-1.5">
-        <label className="label-sm">Slippage tolerance</label>
-        <div className="flex gap-2">
-          {[50, 100, 300].map(bps => (
-            <button key={bps} type="button" onClick={() => setSlippage(bps)} style={pillStyle(slippage === bps)} className="btn-ghost text-xs px-3 py-1.5">{bps / 100}%</button>
-          ))}
+      {(fromId === ARC_CHAIN || toId === ARC_CHAIN) && <p className="text-[11px] text-[var(--muted)] -mt-2">On Arc you can swap between USDC, EURC and cirBTC.</p>}
+
+      {mode === 'swap' && (
+        <div className="space-y-1.5">
+          <label className="label-sm">Slippage tolerance</label>
+          <div className="flex gap-2">
+            {SLIPPAGE_OPTIONS.map(bps => (
+              <button key={bps} type="button" onClick={() => setSlippage(bps)}
+                style={pillStyle(slippage === bps)} className="btn-ghost text-xs px-3 py-1.5">
+                {bps / 100}%
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-[var(--muted)]">If the price moves more than this before it settles, the swap stops and your tokens stay in your wallet.</p>
         </div>
-      </div>
+      )}
+
       {isConnected ? (
         !fresh && (
           <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled>
@@ -100,28 +197,90 @@ export function SwapTab() {
           <WalletPicker />
         </div>
       )}
+
       {(error ?? quoteError) && <Notice tone="error">{error ?? quoteError}</Notice>}
+
       {fresh && reviewed && (
         <div className="card card-teal space-y-3">
           <h4 className="display text-base font-semibold text-[var(--ink)]">Review before you confirm</h4>
-          <div className="space-y-1.5">
-            <Row label="You pay" value={`${reviewed.request.amountIn} ${tokenLabel(safeIn, chain)}`} />
-            <Row label="You get (estimate)" value={`${reviewed.quote.estimatedOutput.amount} ${reviewed.quote.estimatedOutput.token}`} />
-            <Row label="Minimum received" value={`${reviewed.quote.stopLimit.amount} ${reviewed.quote.stopLimit.token}`} />
-            {(reviewed.quote.fees ?? []).filter(f => f.amount !== null).map((f, i) => <Row key={i} label={`Fee (${f.type})`} value={`${fmt(f.amount)} ${f.token}`} />)}
-            {reviewed.quote.route?.provider && <Row label="Routed by" value={reviewed.quote.route.provider} />}
-          </div>
+          {reviewed.mode === 'swap' ? (
+            <div className="space-y-1.5">
+              <Row label="You send" value={`${reviewed.request.amountIn} ${tokenLabel(String(reviewed.request.tokenIn), from)} on ${from?.label}`} />
+              <Row label="You receive (estimate)" value={`${reviewed.quote.estimatedOutput.amount} ${reviewed.quote.estimatedOutput.token} on ${to?.label}`} />
+              <Row label="Minimum received" value={`${reviewed.quote.stopLimit.amount} ${reviewed.quote.stopLimit.token}`} />
+              {(reviewed.quote.fees ?? []).filter(f => f.amount !== null).map((f, i) => (
+                <Row key={i} label={`Fee (${f.type})`} value={`${fmt(f.amount)} ${f.token}`} />
+              ))}
+              {reviewed.quote.route?.provider && <Row label="Routed by" value={reviewed.quote.route.provider} />}
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <Row label="You send" value={`${reviewed.amount} USDC on ${from?.label}`} />
+              <Row label="You receive" value={`about ${reviewed.amount} USDC on ${to?.label}, minus the fees below`} />
+              {reviewed.quote.gasFees.filter(g => g.fees).map((g, i) => (
+                <Row key={i} label={`Network fee (${g.name})`} value={`${fmt(g.fees?.fee)} ${g.token}`} />
+              ))}
+              {reviewed.quote.fees.filter(f => f.amount !== null).map((f, i) => (
+                <Row key={i} label={`Fee (${f.type})`} value={`${fmt(f.amount)} ${f.token}`} />
+              ))}
+              <Row label="Speed" value="Fast transfer" />
+            </div>
+          )}
           {IS_MAINNET && <Notice tone="warn">This uses real money on mainnet and cannot be undone. Start with a small amount.</Notice>}
-          <Notice tone="info">Swaps are routed through a swap service provider (a third-party aggregator such as LiFi, or Circle). The provider can change by route, and you are subject to its terms.</Notice>
+          {reviewed.mode === 'swap' && Number(reviewed.quote.estimatedOutput.amount) > 100 && (
+            <Notice tone="warn">This is more than about 100 USD. Double check the chain, token and amount.</Notice>
+          )}
+          {reviewed.mode === 'swap' && (
+            <Notice tone="info">Swaps are routed through a swap service provider (a third-party aggregator such as LiFi, or Circle). The provider can change by route, and you are subject to its terms.</Notice>
+          )}
           <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={busy !== null} onClick={() => void confirm()}>
-            {busy === 'send' ? <><Loader2 size={15} className="animate-spin" />Confirm in your wallet…</> : `Swap ${reviewed.request.amountIn} ${tokenLabel(safeIn, chain)} to ${safeOut}`}
+            {busy === 'send'
+              ? <><Loader2 size={15} className="animate-spin" />{progress || 'Working…'}</>
+              : reviewed.mode === 'swap'
+                ? `Swap ${reviewed.request.amountIn} ${tokenLabel(String(reviewed.request.tokenIn), from)} to ${safeOut}${sameChain ? '' : ` on ${to?.label}`}`
+                : `Bridge ${reviewed.amount} USDC to ${to?.label}`}
           </button>
         </div>
       )}
-      {done && (
-        <div className="card card-blue space-y-2">
-          <Notice tone="ok">Swap sent{done.result.amountOut ? `: you received ${done.result.amountOut} ${done.result.tokenOut}` : ''}.</Notice>
-          <ExplorerLink href={txUrl(chains.find(c => c.id === done.chainId), done.result.txHash)} label="View your transaction" />
+
+      {outcome && (
+        <div className="card card-blue space-y-3">
+          {outcome.mode === 'swap' ? (
+            outcome.settled || outcome.final?.progress.status === 'DONE' ? (
+              <>
+                <Notice tone="ok">
+                  Done. {outcome.final?.destination?.amount ?? outcome.result.amountOut ?? ''} {outcome.outSymbol} arrived on {destChain?.label} in your wallet.
+                </Notice>
+                <div className="flex flex-wrap gap-4">
+                  <ExplorerLink href={txUrl(sourceChain, outcome.result.txHash)} label={`Your transaction on ${sourceChain?.label}`} />
+                  {outcome.final?.destination?.txHash && (
+                    <ExplorerLink href={txUrl(destChain, outcome.final.destination.txHash)} label={`Arrival on ${destChain?.label}`} />
+                  )}
+                </div>
+              </>
+            ) : (
+              <>
+                <Notice tone="info">Your swap was sent. The funds can take a few minutes to arrive on {destChain?.label}. Do not send it again. Use "Check its status" above after a refresh if you leave.</Notice>
+                <ExplorerLink href={txUrl(sourceChain, outcome.result.txHash)} label={`Your transaction on ${sourceChain?.label}`} />
+              </>
+            )
+          ) : outcome.result.state === 'success' ? (
+            <>
+              <Notice tone="ok">Done. About {outcome.result.amount} USDC arrived on {destChain?.label} in your wallet.</Notice>
+              <div className="flex flex-wrap gap-4">
+                {outcome.result.steps.filter(st => st.txHash).map((st, i) => <ExplorerLink key={i} href={st.explorerUrl ?? null} label={st.name} />)}
+              </div>
+            </>
+          ) : (
+            <>
+              <Notice tone="warn">The transfer did not finish. Do not send it again. Your transaction links below show where it stopped.</Notice>
+              <div className="flex flex-wrap gap-4">
+                {outcome.result.steps.filter(st => st.txHash).map((st, i) => <ExplorerLink key={i} href={st.explorerUrl ?? null} label={st.name} />)}
+              </div>
+            </>
+          )}
+          <button type="button" className="btn-ghost w-full text-sm" onClick={onGoVaults}>Go to my vaults to deposit</button>
+          <p className="text-[11px] text-[var(--muted)]">Your wallet may still be on another network. The app will ask you to switch back to Arc before you deposit.</p>
         </div>
       )}
     </div>

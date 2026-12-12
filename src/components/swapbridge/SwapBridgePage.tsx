@@ -1,18 +1,16 @@
 import { useState } from 'react'
 import { ArrowLeftRight, Wallet, ShieldCheck, Coins } from 'lucide-react'
 import { IS_MAINNET } from '@/kit/kit'
-import { AddFundsTab } from './AddFundsTab'
 import { SwapTab } from './SwapTab'
 import { BridgeTab } from './BridgeTab'
 import { pillStyle } from './shared'
 import type { Page } from '../Sidebar'
 
-type Tab = 'add' | 'swap' | 'bridge'
+type Tab = 'swap' | 'bridge'
 
 const TABS: { id: Tab; label: string; blurb: string }[] = [
-  { id: 'add', label: 'Add funds', blurb: 'Any chain, any token, into USDC on Arc' },
-  { id: 'swap', label: 'Swap', blurb: 'Swap one token for another on one chain' },
-  { id: 'bridge', label: 'Bridge', blurb: 'Move USDC between chains' },
+  { id: 'swap', label: 'Swap', blurb: 'Pay with any token on any chain and receive any token on any chain. USDC on Arc is picked for you.' },
+  { id: 'bridge', label: 'Bridge', blurb: 'Move USDC between chains with Circle CCTP.' },
 ]
 
 const STEPS = [
@@ -22,7 +20,7 @@ const STEPS = [
 ]
 
 export function SwapBridgePage({ onNavigate }: { onNavigate: (page: Page) => void }) {
-  const [tab, setTab] = useState<Tab>('add')
+  const [tab, setTab] = useState<Tab>('swap')
 
   return (
     <div style={{ maxWidth: 640 }} className="space-y-5">
@@ -70,8 +68,7 @@ export function SwapBridgePage({ onNavigate }: { onNavigate: (page: Page) => voi
       <p className="text-xs text-[var(--muted)] -mt-2">{TABS.find(t => t.id === tab)?.blurb}</p>
 
       <div className="card card-blue">
-        {tab === 'add' && <AddFundsTab onGoVaults={() => onNavigate('vaults')} />}
-        {tab === 'swap' && <SwapTab />}
+        {tab === 'swap' && <SwapTab onGoVaults={() => onNavigate('vaults')} />}
         {tab === 'bridge' && <BridgeTab />}
       </div>
     </div>
