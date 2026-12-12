@@ -1,5 +1,5 @@
 import { readVaultFromUrl } from './share'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useAccount, useConfig, useDisconnect, useReadContract } from 'wagmi'
 import { WalletPicker } from './components/WalletPicker'
 import {
@@ -18,6 +18,9 @@ import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from './contract'
 import { getUsdc } from './onchain-facts'
 import { formatUsdc } from './onchain-money'
 import { CHAIN_ID } from './utils'
+
+// Circle's App Kit is large, so it only loads when someone opens Swap & Bridge.
+const SwapBridgePage = lazy(() => import('./components/swapbridge/SwapBridgePage').then(m => ({ default: m.SwapBridgePage })))
 
 const NETWORK_LABEL = chainName()
 const IS_MAINNET = import.meta.env.VITE_ARC_MAINNET === 'true'
@@ -473,6 +476,11 @@ export default function App() {
             </ChainGuard>
           )}
           {page === 'inherit' && <ChainGuard><InheritancePage /></ChainGuard>}
+          {page === 'swap'    && (
+            <Suspense fallback={<p style={{ fontSize: 13, color: '#6a849f' }}>Loading Swap &amp; Bridge…</p>}>
+              <SwapBridgePage onNavigate={setPage} />
+            </Suspense>
+          )}
           {page === 'release' && <ChainGuard><ReleasePage key={lookupId?.toString() ?? 'none'} initialVaultId={lookupId ?? undefined} /></ChainGuard>}
           {page === 'howto'   && <HowItWorksPage />}
         </main>

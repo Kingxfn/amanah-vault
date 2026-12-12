@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import {
-  LayoutDashboard, Vault, PlusCircle, Search, BookOpen, Gift, Menu, X,
+  LayoutDashboard, Vault, PlusCircle, Search, BookOpen, Gift, Menu, X, ArrowLeftRight,
 } from 'lucide-react'
 
-export type Page = 'summary' | 'vaults' | 'create' | 'inherit' | 'release' | 'howto'
+export type Page = 'summary' | 'vaults' | 'create' | 'inherit' | 'swap' | 'release' | 'howto'
 
-const NAV: { id: Page; label: string; icon: typeof Vault }[] = [
+const NAV: { id: Page; label: string; icon: typeof Vault; badge?: string }[] = [
   { id: 'summary', label: 'Dashboard',      icon: LayoutDashboard },
   { id: 'vaults',  label: 'My Vaults',      icon: Vault           },
   { id: 'create',  label: 'Create Vault',   icon: PlusCircle      },
   { id: 'inherit', label: 'Inheritance',    icon: Gift            },
+  { id: 'swap',    label: 'Swap & Bridge',  icon: ArrowLeftRight, badge: 'New' },
   { id: 'release', label: 'Vault Lookup',   icon: Search          },
   { id: 'howto',   label: 'How It Works',   icon: BookOpen        },
 ]
@@ -89,6 +90,11 @@ function NavItem({
         style={{ color: active ? '#60a5fa' : '#6a849f', flexShrink: 0 }}
       />
       {item.label}
+      {item.badge && (
+        <span style={{ marginLeft: 'auto', fontSize: 9, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', padding: '2px 6px', borderRadius: 999, background: 'rgba(20,184,166,0.16)', color: '#2dd4bf', border: '1px solid rgba(20,184,166,0.35)' }}>
+          {item.badge}
+        </span>
+      )}
       {active && (
         <span
           style={{
