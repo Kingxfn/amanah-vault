@@ -50,6 +50,42 @@ function withAddChainFallback(provider: EIP1193Provider, chains: readonly KitCha
 }
 
 /**
+ * A wallet stand-in that can only read. It reports the person's address, answers read calls from
+ * the chain's public RPC, and refuses to sign or send anything. Quotes use it, so asking for a
+ * price never makes the real wallet pop up or switch network.
+ */
+function readOnlyProvider(address: string, start: KitChain, chains: readonly KitChain[]): EIP1193Provider {
+  let current = start
+  const request = (async ({ method, params }: { method: string; params?: unknown }) => {
+    if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address]
+    if (method === 'eth_chainId') return numberToHex(current.chainId)
+    if (method === 'wallet_switchEthereumChain' || method === 'wallet_addEthereumChain') {
+      const [{ chainId }] = params as [{ chainId: string }]
+      current = chains.find(c => c.chainId === Number(chainId)) ?? current
+      return null
+    }
+    if (/send|sign/i.test(method)) throw new Error('This quote view cannot send or sign anything.')
+    let lastError: unknown = new Error('No RPC available for this chain.')
+    for (const url of current.rpcUrls) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: params ?? [] }),
+        })
+        const json = (await res.json()) as { result?: unknown; error?: { message: string; code?: number } }
+        if (json.error) throw Object.assign(new Error(json.error.message), json.error)
+        return json.result
+      } catch (e) {
+        lastError = e
+      }
+    }
+    throw lastError
+  }) as EIP1193Provider['request']
+  return { request, on: () => undefined, removeListener: () => undefined }
+}
+
+/**
  * Gives the page a way to build a kit adapter for the connected wallet, after moving that wallet
  * to the chain the action starts on. Nothing is signed here; the wallet asks the person each time.
  */
@@ -64,5 +100,11 @@ export function useKitAdapter(allChains: readonly KitChain[]) {
     return createViemAdapterFromProvider({ provider })
   }, [connector, address, allChains])
 
-  return { getAdapter, address, isConnected }
+  /** An adapter for getting prices only: no wallet prompt, no network switch, cannot sign. */
+  const getQuoteAdapter = useCallback(async (chain: KitChain) => {
+    if (!address) throw new Error('Connect your wallet first.')
+    return createViemAdapterFromProvider({ provider: readOnlyProvider(address, chain, allChains) })
+  }, [address, allChains])
+
+  return { getAdapter, getQuoteAdapter, address, isConnected }
 }

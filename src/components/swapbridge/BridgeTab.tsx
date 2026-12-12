@@ -3,6 +3,7 @@ import { Loader2, ArrowRight } from 'lucide-react'
 import { kit, listChains, friendlyKitError, asChain, ARC_CHAIN, IS_MAINNET, type BridgeQuote, type BridgeOutcome } from '@/kit/kit'
 import { useKitAdapter } from '@/kit/useKitAdapter'
 import { useBalances } from '@/kit/useBalances'
+import { useAutoQuote } from '@/kit/useAutoQuote'
 import { WalletPicker } from '../WalletPicker'
 import { ChainSelect, PayBox, ReceiveBox, Notice, ExplorerLink, Row, isValidAmount, fmt } from './shared'
 
@@ -13,13 +14,12 @@ interface Reviewed { key: string; at: number; account: string; amount: string; s
 
 export function BridgeTab() {
   const chains = useMemo(() => listChains('bridge'), [])
-  const { getAdapter, address, isConnected } = useKitAdapter(chains)
+  const { getAdapter, getQuoteAdapter, address, isConnected } = useKitAdapter(chains)
   const [fromId, setFromId] = useState(chains.find(c => c.id !== ARC_CHAIN)?.id ?? chains[0]?.id ?? '')
   const [toId, setToId] = useState(ARC_CHAIN)
   const [amount, setAmount] = useState('')
   const [speed, setSpeed] = useState<Speed>('FAST')
-  const [reviewed, setReviewed] = useState<Reviewed | null>(null)
-  const [busy, setBusy] = useState<'quote' | 'send' | null>(null)
+  const [busy, setBusy] = useState<'send' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<BridgeOutcome | null>(null)
   const [refresh, setRefresh] = useState(0)
@@ -29,31 +29,28 @@ export function BridgeTab() {
   const safeTo = toId !== fromId ? toId : (chains.find(c => c.id !== fromId)?.id ?? toId)
   const to = chains.find(c => c.id === safeTo)
   const key = `${fromId}|${safeTo}|${amount}|${speed}|${address ?? ''}`
-  const fresh = reviewed !== null && reviewed.key === key
   const canQuote = isConnected && !!from && !!to && fromId !== safeTo && isValidAmount(amount) && busy === null
 
-  async function review() {
-    if (!from || !address) return
-    setError(null); setDone(null); setReviewed(null); setBusy('quote')
-    try {
-      const adapter = await getAdapter(from)
+  const { quote: reviewed, quotedAt, quoting, error: quoteError } = useAutoQuote<Reviewed>({
+    enabled: canQuote,
+    key,
+    run: async () => {
+      if (!from || !address) throw new Error('Connect your wallet first.')
+      const adapter = await getQuoteAdapter(from)
       // When Circle can submit the final mint it does, so the wallet never has to switch back.
       const base = { from: { adapter, chain: asChain(from.id) }, amount: amount.trim(), config: { transferSpeed: speed } }
       const quote = to?.forwarderDestination
         ? await kit.estimateBridge({ ...base, to: { chain: asChain(safeTo), recipientAddress: address, useForwarder: true } })
         : await kit.estimateBridge({ ...base, to: { adapter, chain: asChain(safeTo) } })
-      setReviewed({ key, at: Date.now(), account: address, amount: amount.trim(), speed, quote })
-    } catch (e) {
-      setError(friendlyKitError(e))
-    } finally {
-      setBusy(null)
-    }
-  }
+      return { key, at: Date.now(), account: address, amount: amount.trim(), speed, quote }
+    },
+  })
+  const fresh = reviewed !== null
 
   async function confirm() {
     if (!reviewed || !from) return
     if (!fresh) { setError('Your inputs changed. Review the quote again.'); return }
-    if (Date.now() - reviewed.at > QUOTE_LIFETIME_MS) { setError('This quote is more than a minute and a half old. Review it again.'); return }
+    if (Date.now() - quotedAt > QUOTE_LIFETIME_MS) { setError('This quote is more than a minute and a half old. Review it again.'); return }
     if (address !== reviewed.account) { setError('Your wallet account changed. Review the quote again.'); return }
     setError(null); setBusy('send')
     try {
@@ -63,7 +60,7 @@ export function BridgeTab() {
         ? await kit.bridge({ ...base, to: { chain: asChain(safeTo), recipientAddress: reviewed.account, useForwarder: true } })
         : await kit.bridge({ ...base, to: { adapter, chain: asChain(safeTo) } })
       setDone(result)
-      setReviewed(null)
+      setAmount('')
       setRefresh(r => r + 1)
     } catch (e) {
       setError(friendlyKitError(e))
@@ -85,7 +82,7 @@ export function BridgeTab() {
         amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances}
       />
       <ReceiveBox
-        amountText={fresh && reviewed ? `≈ ${fmt(reviewed.amount)}` : '—'}
+        amountText={fresh && reviewed ? `≈ ${fmt(reviewed.amount)}` : quoting ? 'Getting quote…' : '—'}
         footer={<>USDC on {to?.label}, sent to your own wallet. The address cannot be changed here.</>}
       >
         <span className="rounded-full px-3 py-1 text-sm font-semibold text-[var(--ink)]" style={{ background: 'rgba(20,184,166,0.14)', border: '1px solid rgba(20,184,166,0.35)' }}>USDC</span>
@@ -101,16 +98,18 @@ export function BridgeTab() {
         </label>
       </details>
       {isConnected ? (
-        <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={!canQuote} onClick={() => void review()}>
-          {busy === 'quote' ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isValidAmount(amount) ? 'Get quote' : 'Enter an amount'}
-        </button>
+        !fresh && (
+          <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled>
+            {quoting ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isValidAmount(amount) ? (quoteError ? 'No quote available' : 'Getting your quote…') : 'Enter an amount'}
+          </button>
+        )
       ) : (
         <div className="space-y-2">
-          <p className="text-xs text-[var(--muted)]">Connect a wallet such as MetaMask or OKX Wallet to see your balance and get a quote.</p>
+          <p className="text-xs text-[var(--muted)]">Connect a wallet such as MetaMask or OKX Wallet to see your balance and the price.</p>
           <WalletPicker />
         </div>
       )}
-      {error && <Notice tone="error">{error}</Notice>}
+      {(error ?? quoteError) && <Notice tone="error">{error ?? quoteError}</Notice>}
       {fresh && reviewed && (
         <div className="card card-teal space-y-3">
           <h4 className="display text-base font-semibold text-[var(--ink)]">Review before you confirm</h4>

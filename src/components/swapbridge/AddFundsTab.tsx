@@ -6,6 +6,7 @@ import {
 } from '@/kit/kit'
 import { useKitAdapter } from '@/kit/useKitAdapter'
 import { useBalances } from '@/kit/useBalances'
+import { useAutoQuote } from '@/kit/useAutoQuote'
 import { WalletPicker } from '../WalletPicker'
 import {
   ChainSelect, PayBox, ReceiveBox, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
@@ -27,7 +28,7 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
   const swapChains = useMemo(() => listChains('swap'), [])
   const bridgeChains = useMemo(() => listChains('bridge'), [])
   const everyChain = useMemo(() => [...swapChains, ...bridgeChains], [swapChains, bridgeChains])
-  const { getAdapter, address, isConnected } = useKitAdapter(everyChain)
+  const { getAdapter, getQuoteAdapter, address, isConnected } = useKitAdapter(everyChain)
 
   // Mainnet can swap any supported token; testnet can only bridge test USDC.
   const sources = useMemo(
@@ -40,8 +41,7 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
   const [token, setToken] = useState<string>(IS_MAINNET ? 'NATIVE' : 'USDC')
   const [amount, setAmount] = useState('')
   const [slippage, setSlippage] = useState(50)
-  const [reviewed, setReviewed] = useState<Reviewed | null>(null)
-  const [busy, setBusy] = useState<'quote' | 'send' | null>(null)
+  const [busy, setBusy] = useState<'send' | null>(null)
   const [progress, setProgress] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [outcome, setOutcome] = useState<Outcome | null>(null)
@@ -55,14 +55,15 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
   const bridgeIds = useMemo(() => new Set(bridgeChains.map(c => c.id)), [bridgeChains])
   const mode: 'swap' | 'bridge' = token === 'USDC' && bridgeIds.has(fromId) ? 'bridge' : 'swap'
   const key = `${mode}|${fromId}|${token}|${amount}|${slippage}|${address ?? ''}`
-  const fresh = reviewed !== null && reviewed.key === key
   const canQuote = isConnected && !!from && isValidAmount(amount) && busy === null
 
-  async function review() {
-    if (!from || !address) return
-    setError(null); setOutcome(null); setReviewed(null); setBusy('quote')
-    try {
-      const adapter = await getAdapter(from)
+  // The quote appears by itself as soon as the inputs are valid; nothing is sent and the wallet is not asked.
+  const { quote: reviewed, quotedAt, quoting, error: quoteError } = useAutoQuote<Reviewed>({
+    enabled: canQuote,
+    key,
+    run: async () => {
+      if (!from || !address) throw new Error('Connect your wallet first.')
+      const adapter = await getQuoteAdapter(from)
       if (mode === 'swap') {
         const request: SwapRequest = {
           tokenIn: asToken(token), tokenOut: asToken('USDC'), amountIn: amount.trim(),
@@ -70,26 +71,22 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
           config: { slippageBps: slippage },
         }
         const quote = await kit.estimateSwap({ from: { adapter, chain: asChain(from.id) }, ...request })
-        setReviewed({ mode: 'swap', key, at: Date.now(), account: address, fromId: from.id, request, quote })
-      } else {
-        const quote = await kit.estimateBridge({
-          from: { adapter, chain: asChain(from.id) },
-          to: { chain: asChain(ARC_CHAIN), recipientAddress: address, useForwarder: true },
-          amount: amount.trim(),
-        })
-        setReviewed({ mode: 'bridge', key, at: Date.now(), account: address, fromId: from.id, amount: amount.trim(), quote })
+        return { mode: 'swap', key, at: Date.now(), account: address, fromId: from.id, request, quote }
       }
-    } catch (e) {
-      setError(friendlyKitError(e))
-    } finally {
-      setBusy(null)
-    }
-  }
+      const quote = await kit.estimateBridge({
+        from: { adapter, chain: asChain(from.id) },
+        to: { chain: asChain(ARC_CHAIN), recipientAddress: address, useForwarder: true },
+        amount: amount.trim(),
+      })
+      return { mode: 'bridge', key, at: Date.now(), account: address, fromId: from.id, amount: amount.trim(), quote }
+    },
+  })
+  const fresh = reviewed !== null
 
   async function confirm() {
     if (!reviewed || !from) return
     if (!fresh) { setError('Your inputs changed. Review the quote again.'); return }
-    if (Date.now() - reviewed.at > QUOTE_LIFETIME_MS) { setError('This quote is more than a minute and a half old. Review it again.'); return }
+    if (Date.now() - quotedAt > QUOTE_LIFETIME_MS) { setError('This quote is more than a minute and a half old. Review it again.'); return }
     if (address !== reviewed.account) { setError('Your wallet account changed. Review the quote again.'); return }
     setError(null); setBusy('send'); setProgress('Confirm in your wallet…')
     try {
@@ -113,7 +110,7 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
         })
         setOutcome({ mode: 'bridge', fromId: from.id, result })
       }
-      setReviewed(null)
+      setAmount('')
       setRefresh(r => r + 1)
     } catch (e) {
       setError(friendlyKitError(e))
@@ -155,7 +152,7 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
         amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances}
       />
       <ReceiveBox
-        amountText={fresh && reviewed ? fmt(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : '—'}
+        amountText={fresh && reviewed ? fmt(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : quoting ? 'Getting quote…' : '—'}
         footer={<>USDC on {arc?.label ?? 'Arc'}, sent to your own wallet{address ? <span className="font-mono"> {address.slice(0, 6)}…{address.slice(-4)}</span> : null}. The address cannot be changed here.</>}
       >
         <span className="rounded-full px-3 py-1 text-sm font-semibold text-[var(--ink)]" style={{ background: 'rgba(20,184,166,0.14)', border: '1px solid rgba(20,184,166,0.35)' }}>USDC</span>
@@ -177,18 +174,19 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
       )}
 
       {isConnected ? (
-        <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={!canQuote} onClick={() => void review()}>
-          {busy === 'quote' ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isValidAmount(amount) ? 'Get quote' : 'Enter an amount'}
-        </button>
+        !fresh && (
+          <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled>
+            {quoting ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isValidAmount(amount) ? (quoteError ? 'No quote available' : 'Getting your quote…') : 'Enter an amount'}
+          </button>
+        )
       ) : (
         <div className="space-y-2">
-          <p className="text-xs text-[var(--muted)]">Connect a wallet such as MetaMask or OKX Wallet to see your balance and get a quote.</p>
+          <p className="text-xs text-[var(--muted)]">Connect a wallet such as MetaMask or OKX Wallet to see your balance and the price.</p>
           <WalletPicker />
         </div>
       )}
-      {from && isConnected && <p className="text-[11px] text-[var(--muted)] -mt-2">Your wallet will switch to {from.label} to prepare the quote. Nothing is sent yet.</p>}
 
-      {error && <Notice tone="error">{error}</Notice>}
+      {(error ?? quoteError) && <Notice tone="error">{error ?? quoteError}</Notice>}
 
       {fresh && reviewed && (
         <div className="card card-teal space-y-3">
