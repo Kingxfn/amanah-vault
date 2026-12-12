@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { Loader2, ArrowRight } from 'lucide-react'
 import { kit, listChains, friendlyKitError, asChain, ARC_CHAIN, IS_MAINNET, type BridgeQuote, type BridgeOutcome } from '@/kit/kit'
 import { useKitAdapter } from '@/kit/useKitAdapter'
-import { AmountInput, ChainSelect, Notice, ExplorerLink, Row, isValidAmount, pillStyle, fmt } from './shared'
+import { useBalances } from '@/kit/useBalances'
+import { WalletPicker } from '../WalletPicker'
+import { ChainSelect, PayBox, ReceiveBox, Notice, ExplorerLink, Row, isValidAmount, fmt } from './shared'
 
 const QUOTE_LIFETIME_MS = 90_000
 type Speed = 'FAST' | 'SLOW'
@@ -20,8 +22,10 @@ export function BridgeTab() {
   const [busy, setBusy] = useState<'quote' | 'send' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [done, setDone] = useState<BridgeOutcome | null>(null)
+  const [refresh, setRefresh] = useState(0)
 
   const from = chains.find(c => c.id === fromId)
+  const { holdings, loading: loadingBalances } = useBalances(from, address, refresh)
   const safeTo = toId !== fromId ? toId : (chains.find(c => c.id !== fromId)?.id ?? toId)
   const to = chains.find(c => c.id === safeTo)
   const key = `${fromId}|${safeTo}|${amount}|${speed}|${address ?? ''}`
@@ -60,6 +64,7 @@ export function BridgeTab() {
         : await kit.bridge({ ...base, to: { adapter, chain: asChain(safeTo) } })
       setDone(result)
       setReviewed(null)
+      setRefresh(r => r + 1)
     } catch (e) {
       setError(friendlyKitError(e))
     } finally {
@@ -75,21 +80,36 @@ export function BridgeTab() {
         <ArrowRight size={18} className="hidden sm:block mb-3 text-[var(--muted)]" />
         <ChainSelect label="To" value={safeTo} onChange={setToId} chains={chains.filter(c => c.id !== fromId)} />
       </div>
-      <AmountInput value={amount} onChange={setAmount} label="Amount of USDC" />
-      <div className="space-y-1.5">
-        <label className="label-sm">Speed</label>
-        <div className="flex gap-2">
-          {(['FAST', 'SLOW'] as const).map(s => (
-            <button key={s} type="button" onClick={() => setSpeed(s)} style={pillStyle(speed === s)} className="btn-ghost text-xs px-3 py-1.5">
-              {s === 'FAST' ? 'Fast (under a minute, small fee)' : 'Standard (about 15 to 20 min, no fast fee)'}
-            </button>
-          ))}
+      <PayBox
+        label="You send" chain={from} tokens={['USDC']} token="USDC" onToken={() => undefined}
+        amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances}
+      />
+      <ReceiveBox
+        amountText={fresh && reviewed ? `≈ ${fmt(reviewed.amount)}` : '—'}
+        footer={<>USDC on {to?.label}, sent to your own wallet. The address cannot be changed here.</>}
+      >
+        <span className="rounded-full px-3 py-1 text-sm font-semibold text-[var(--ink)]" style={{ background: 'rgba(20,184,166,0.14)', border: '1px solid rgba(20,184,166,0.35)' }}>USDC</span>
+      </ReceiveBox>
+      <p className="text-xs text-[var(--ink-2)]">
+        {speed === 'FAST' ? 'Fast transfer. Most take about 8 to 20 seconds.' : 'Standard transfer. It can take about 15 to 20 minutes.'}
+      </p>
+      <details className="text-xs text-[var(--muted)]">
+        <summary className="cursor-pointer select-none">Advanced</summary>
+        <label className="mt-2 flex items-start gap-2">
+          <input type="checkbox" checked={speed === 'SLOW'} onChange={e => setSpeed(e.target.checked ? 'SLOW' : 'FAST')} className="mt-0.5" />
+          <span>Use the standard (slower) transfer. It skips the small fast-transfer fee but waits for the source chain to finalize.</span>
+        </label>
+      </details>
+      {isConnected ? (
+        <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={!canQuote} onClick={() => void review()}>
+          {busy === 'quote' ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isValidAmount(amount) ? 'Get quote' : 'Enter an amount'}
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs text-[var(--muted)]">Connect a wallet such as MetaMask or OKX Wallet to see your balance and get a quote.</p>
+          <WalletPicker />
         </div>
-      </div>
-      <p className="text-[11px] text-[var(--muted)]">The USDC goes to your own wallet on the other chain. The address cannot be changed here.</p>
-      <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={!canQuote} onClick={() => void review()}>
-        {busy === 'quote' ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isConnected ? 'Get quote' : 'Connect your wallet first'}
-      </button>
+      )}
       {error && <Notice tone="error">{error}</Notice>}
       {fresh && reviewed && (
         <div className="card card-teal space-y-3">
@@ -97,6 +117,7 @@ export function BridgeTab() {
           <div className="space-y-1.5">
             <Row label="You send" value={`${reviewed.amount} USDC on ${from?.label}`} />
             <Row label="You receive" value={`about ${reviewed.amount} USDC on ${to?.label}, minus the fees below`} />
+            <Row label="Speed" value={reviewed.speed === 'FAST' ? 'Fast, about 8 to 20 seconds' : 'Standard, about 15 to 20 minutes'} />
             {reviewed.quote.gasFees.filter(g => g.fees).map((g, i) => <Row key={i} label={`Network fee (${g.name})`} value={`${fmt(g.fees?.fee)} ${g.token}`} />)}
             {reviewed.quote.fees.filter(f => f.amount !== null).map((f, i) => <Row key={i} label={`Fee (${f.type})`} value={`${fmt(f.amount)} ${f.token}`} />)}
           </div>

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
+import { formatUnits } from 'viem'
 import type { KitChain } from '@/kit/kit'
+import type { Holding } from '@/kit/useBalances'
 
 /** Token symbols the kit understands; each swap is checked with a quote before anything is sent. */
 export const SWAP_TOKENS = ['NATIVE', 'USDT', 'USDC', 'DAI', 'WETH', 'WBTC', 'PYUSD', 'EURC'] as const
@@ -98,6 +100,94 @@ export function Row({ label, value }: { label: string; value: ReactNode }) {
     <div className="flex items-start justify-between gap-3 text-xs">
       <span className="text-[var(--muted)]">{label}</span>
       <span className="text-right text-[var(--ink)] tabular-nums">{value}</span>
+    </div>
+  )
+}
+
+const BOX = { background: 'rgba(8,13,28,0.75)', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 16, padding: 14 } as const
+
+/** Cuts a long decimal string down without rounding up, so the amount never exceeds the balance. */
+const floorDecimals = (value: string, places = 8): string => {
+  const [whole, frac = ''] = value.split('.')
+  const cut = frac.slice(0, places).replace(/0+$/, '')
+  return cut ? `${whole}.${cut}` : whole
+}
+
+/** The "You pay" box of a swap screen: amount, token, what the wallet holds, and a Max button. */
+export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount, holdings, loading }: {
+  label: string
+  chain?: KitChain
+  tokens: readonly string[]
+  token: string
+  onToken: (token: string) => void
+  amount: string
+  onAmount: (value: string) => void
+  holdings: Record<string, Holding> | null
+  loading: boolean
+}) {
+  const held = holdings?.[token]
+  const nonZero = holdings ? Object.entries(holdings).filter(([, h]) => h.raw > 0n) : []
+
+  const setMax = () => {
+    if (!held || held.raw === 0n) return
+    let raw = held.raw
+    if (token === 'NATIVE') {
+      // Keep a little of the native coin back so the network fee can still be paid.
+      const reserve = 2n * 10n ** BigInt(Math.max(held.decimals - 3, 0))
+      raw = raw > reserve ? raw - reserve : 0n
+    }
+    onAmount(floorDecimals(formatUnits(raw, held.decimals)))
+  }
+
+  return (
+    <div style={BOX} className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="label-sm">{label}</span>
+        <span className="text-[11px] text-[var(--muted)] flex items-center gap-2">
+          {loading ? 'Checking your balance…' : held ? (
+            <>Balance: <strong className="text-[var(--ink-2)] tabular-nums">{held.text}</strong> {token === 'NATIVE' ? chain?.nativeSymbol : token}</>
+          ) : holdings ? 'Balance not shown for this token' : ''}
+          {held && held.raw > 0n && (
+            <button type="button" onClick={setMax} className="font-semibold text-[var(--accent-hover)] hover:underline">Max</button>
+          )}
+        </span>
+      </div>
+      <div className="flex gap-2">
+        <input
+          className="input flex-1 min-w-0" style={{ fontSize: 20, fontWeight: 600 }} inputMode="decimal" placeholder="0.00" value={amount}
+          onChange={e => onAmount(e.target.value.replace(/[^0-9.]/g, ''))} aria-label={`Amount of ${tokenLabel(token, chain)}`}
+        />
+        <select className="input" style={{ width: 'auto', maxWidth: '55%' }} value={token} onChange={e => onToken(e.target.value)} aria-label="Token">
+          {tokens.map(t => (
+            <option key={t} value={t}>{tokenLabel(t, chain)}{holdings?.[t] ? ` · ${holdings[t].text}` : ''}</option>
+          ))}
+        </select>
+      </div>
+      {token === 'NATIVE' && <p className="text-[11px] text-[var(--muted)]">Max keeps a little back for the network fee.</p>}
+      {holdings && (
+        <p className="text-[11px] text-[var(--muted)] leading-relaxed">
+          In your wallet on {chain?.label}:{' '}
+          {nonZero.length > 0
+            ? nonZero.map(([sym, h], i) => (
+              <span key={sym}>{i > 0 ? ' · ' : ''}<span className="text-[var(--ink-2)] tabular-nums">{h.text}</span> {sym === 'NATIVE' ? chain?.nativeSymbol : sym}</span>
+            ))
+            : 'no tokens found'}
+        </p>
+      )}
+    </div>
+  )
+}
+
+/** The "You receive" box: the quoted amount once there is one, and where it will land. */
+export function ReceiveBox({ amountText, children, footer }: { amountText: string; children: ReactNode; footer?: ReactNode }) {
+  return (
+    <div style={BOX} className="space-y-2">
+      <span className="label-sm">You receive</span>
+      <div className="flex items-center justify-between gap-3">
+        <span className="tabular-nums text-[var(--ink)]" style={{ fontSize: 22, fontWeight: 700 }}>{amountText}</span>
+        {children}
+      </div>
+      {footer && <div className="text-[11px] leading-relaxed text-[var(--muted)]">{footer}</div>}
     </div>
   )
 }

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
-import { ArrowDown, Loader2 } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import {
   kit, listChains, txUrl, friendlyKitError, asChain, asToken, rememberSwap, recallSwap, forgetSwap,
   ARC_CHAIN, IS_MAINNET, type SwapRequest, type SwapQuote, type BridgeQuote, type BridgeOutcome, type SwapOutcome, type SwapFinal,
 } from '@/kit/kit'
 import { useKitAdapter } from '@/kit/useKitAdapter'
+import { useBalances } from '@/kit/useBalances'
+import { WalletPicker } from '../WalletPicker'
 import {
-  AmountInput, ChainSelect, TokenSelect, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
+  ChainSelect, PayBox, ReceiveBox, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
   pillStyle, fmt,
 } from './shared'
 
@@ -37,7 +39,7 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
   const [fromId, setFromId] = useState(sources[0]?.id ?? '')
   const [token, setToken] = useState<string>(IS_MAINNET ? 'NATIVE' : 'USDC')
   const [amount, setAmount] = useState('')
-  const [slippage, setSlippage] = useState(100)
+  const [slippage, setSlippage] = useState(50)
   const [reviewed, setReviewed] = useState<Reviewed | null>(null)
   const [busy, setBusy] = useState<'quote' | 'send' | null>(null)
   const [progress, setProgress] = useState('')
@@ -45,8 +47,10 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [saved] = useState(() => recallSwap())
   const [statusText, setStatusText] = useState('')
+  const [refresh, setRefresh] = useState(0)
 
   const from = sources.find(c => c.id === fromId)
+  const { holdings, loading: loadingBalances } = useBalances(from, address, refresh)
   const arc = everyChain.find(c => c.id === ARC_CHAIN)
   const bridgeIds = useMemo(() => new Set(bridgeChains.map(c => c.id)), [bridgeChains])
   const mode: 'swap' | 'bridge' = token === 'USDC' && bridgeIds.has(fromId) ? 'bridge' : 'swap'
@@ -110,6 +114,7 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
         setOutcome({ mode: 'bridge', fromId: from.id, result })
       }
       setReviewed(null)
+      setRefresh(r => r + 1)
     } catch (e) {
       setError(friendlyKitError(e))
     } finally {
@@ -144,19 +149,17 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
         </Notice>
       )}
 
-      <div className="grid sm:grid-cols-2 gap-3">
-        <ChainSelect label="From chain" value={fromId} onChange={setFromId} chains={sources} />
-        <TokenSelect label="Token to send" value={token} onChange={setToken} chain={from} tokens={tokens} />
-      </div>
-      <AmountInput value={amount} onChange={setAmount} label={`Amount of ${tokenLabel(token, from)}`} />
-
-      <div className="flex items-center gap-3 rounded-xl p-3" style={{ background: 'rgba(20,184,166,0.07)', border: '1px solid rgba(20,184,166,0.22)' }}>
-        <ArrowDown size={16} className="text-[#2dd4bf] shrink-0" />
-        <div className="text-xs leading-relaxed text-[var(--ink-2)]">
-          You receive <strong className="text-[var(--ink)]">USDC on {arc?.label ?? 'Arc'}</strong>, sent to your own wallet
-          {address ? <span className="font-mono"> {address.slice(0, 6)}…{address.slice(-4)}</span> : null}. The address cannot be changed here.
-        </div>
-      </div>
+      <ChainSelect label="From chain" value={fromId} onChange={setFromId} chains={sources} />
+      <PayBox
+        label="You pay" chain={from} tokens={tokens} token={token} onToken={setToken}
+        amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances}
+      />
+      <ReceiveBox
+        amountText={fresh && reviewed ? fmt(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : '—'}
+        footer={<>USDC on {arc?.label ?? 'Arc'}, sent to your own wallet{address ? <span className="font-mono"> {address.slice(0, 6)}…{address.slice(-4)}</span> : null}. The address cannot be changed here.</>}
+      >
+        <span className="rounded-full px-3 py-1 text-sm font-semibold text-[var(--ink)]" style={{ background: 'rgba(20,184,166,0.14)', border: '1px solid rgba(20,184,166,0.35)' }}>USDC</span>
+      </ReceiveBox>
 
       {mode === 'swap' && (
         <div className="space-y-1.5">
@@ -169,13 +172,20 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-[var(--muted)]">If the price moves more than this before it settles, the swap stops instead of paying more.</p>
+          <p className="text-[11px] text-[var(--muted)]">If the price moves more than this before it settles, the swap stops and your tokens stay in your wallet.</p>
         </div>
       )}
 
-      <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={!canQuote} onClick={() => void review()}>
-        {busy === 'quote' ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isConnected ? 'Get quote' : 'Connect your wallet first'}
-      </button>
+      {isConnected ? (
+        <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={!canQuote} onClick={() => void review()}>
+          {busy === 'quote' ? <><Loader2 size={15} className="animate-spin" />Getting your quote…</> : isValidAmount(amount) ? 'Get quote' : 'Enter an amount'}
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs text-[var(--muted)]">Connect a wallet such as MetaMask or OKX Wallet to see your balance and get a quote.</p>
+          <WalletPicker />
+        </div>
+      )}
       {from && isConnected && <p className="text-[11px] text-[var(--muted)] -mt-2">Your wallet will switch to {from.label} to prepare the quote. Nothing is sent yet.</p>}
 
       {error && <Notice tone="error">{error}</Notice>}
@@ -187,7 +197,7 @@ export function AddFundsTab({ onGoVaults }: { onGoVaults: () => void }) {
             <div className="space-y-1.5">
               <Row label="You send" value={`${reviewed.request.amountIn} ${tokenLabel(String(reviewed.request.tokenIn), from)} on ${from?.label}`} />
               <Row label="You receive (estimate)" value={`${reviewed.quote.estimatedOutput.amount} ${reviewed.quote.estimatedOutput.token} on ${arc?.label}`} />
-              <Row label="At least" value={`${reviewed.quote.stopLimit.amount} ${reviewed.quote.stopLimit.token}`} />
+              <Row label="Minimum received" value={`${reviewed.quote.stopLimit.amount} ${reviewed.quote.stopLimit.token}`} />
               {(reviewed.quote.fees ?? []).filter(f => f.amount !== null).map((f, i) => (
                 <Row key={i} label={`Fee (${f.type})`} value={`${fmt(f.amount)} ${f.token}`} />
               ))}

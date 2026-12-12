@@ -25,6 +25,8 @@ export interface KitChain {
   rpcUrls: string[]
   /** True when Circle can submit the final mint, so the wallet never has to switch back. */
   forwarderDestination: boolean
+  /** Token contracts we can read a balance from on this chain. */
+  tokens: Record<string, { address: string; decimals: number }>
 }
 
 interface RawChain {
@@ -38,6 +40,49 @@ interface RawChain {
   rpcEndpoints: readonly string[]
   nativeCurrency: { name: string; symbol: string; decimals: number }
   cctp?: { forwarderSupported?: { destination?: boolean } } | null
+  usdcAddress?: string | null
+  usdtAddress?: string | null
+  eurcAddress?: string | null
+}
+
+/**
+ * Well known token contracts, so balances can be shown for more than the three the SDK lists per
+ * chain. Each address was checked on its chain (the contract reports the expected symbol).
+ */
+const KNOWN_TOKENS: Record<string, Record<string, { address: string; decimals: number }>> = {
+  Ethereum: {
+    DAI: { address: '0x6B175474E89094C44Da98b954EedeAC495271d0F', decimals: 18 },
+    WETH: { address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2', decimals: 18 },
+    WBTC: { address: '0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599', decimals: 8 },
+    PYUSD: { address: '0x6c3ea9036406852006290770BEdFcAbA0e23A0e8', decimals: 6 },
+  },
+  Base: {
+    WETH: { address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+    DAI: { address: '0x50c5725949A6F0c72E6C4a641F24049A917DB0Cb', decimals: 18 },
+  },
+  Arbitrum: {
+    WETH: { address: '0x82aF49447D8a07e3bd95BD0d56f35241523fBab1', decimals: 18 },
+    DAI: { address: '0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1', decimals: 18 },
+    WBTC: { address: '0x2f2a2543B76A4166549F7aaB2e75Bef0aefC5B0f', decimals: 8 },
+  },
+  Optimism: {
+    WETH: { address: '0x4200000000000000000000000000000000000006', decimals: 18 },
+    DAI: { address: '0xDA10009cBd5D07dd0CeCc66161FC93D7c9000da1', decimals: 18 },
+    WBTC: { address: '0x68f180fcCe6836688e9084f035309E29Bf0A2095', decimals: 8 },
+  },
+  Polygon: {
+    WETH: { address: '0x7ceB23fD6bC0adD59E62ac25578270cFf1b9f619', decimals: 18 },
+    DAI: { address: '0x8f3Cf7ad23Cd3CaDbD9735AFf958023239c6A063', decimals: 18 },
+    WBTC: { address: '0x1BFD67037B42Cf73acF2047067bd4F2C47D9BfD6', decimals: 8 },
+  },
+}
+
+function tokensFor(c: RawChain): KitChain['tokens'] {
+  const tokens: KitChain['tokens'] = { ...(KNOWN_TOKENS[c.chain] ?? {}) }
+  if (c.usdcAddress) tokens.USDC = { address: c.usdcAddress, decimals: 6 }
+  if (c.usdtAddress) tokens.USDT = { address: c.usdtAddress, decimals: 6 }
+  if (c.eurcAddress) tokens.EURC = { address: c.eurcAddress, decimals: 6 }
+  return tokens
 }
 
 type Operation = 'swap' | 'bridge'
@@ -60,6 +105,7 @@ export function listChains(op: Operation): KitChain[] {
       explorerUrl: c.explorerUrl,
       rpcUrls: [...c.rpcEndpoints],
       forwarderDestination: c.cctp?.forwarderSupported?.destination === true,
+      tokens: tokensFor(c),
     }))
   const rank = (id: string) => {
     const i = PREFERRED.indexOf(id)
