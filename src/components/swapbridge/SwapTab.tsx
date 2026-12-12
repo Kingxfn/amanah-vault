@@ -26,7 +26,7 @@ const ARC_TOKENS = ['USDC', 'EURC', 'CIRBTC'] as const
 const QUOTE_LIFETIME_MS = 90_000
 const SLIPPAGE_OPTIONS = [50, 100, 300]
 
-export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
+export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initial?: { fromId: string; amount: string } }) {
   const swapChains = useMemo(() => listChains('swap'), [])
   const bridgeChains = useMemo(() => listChains('bridge'), [])
   const everyChain = useMemo(() => [...swapChains, ...bridgeChains], [swapChains, bridgeChains])
@@ -34,11 +34,11 @@ export function SwapTab({ onGoVaults }: { onGoVaults: () => void }) {
 
   // Pay from any chain the kit can swap on (on a test network that is only Arc Testnet).
   const sources = swapChains
-  const [fromId, setFromId] = useState(() => sources.find(c => c.id !== ARC_CHAIN)?.id ?? sources[0]?.id ?? '')
+  const [fromId, setFromId] = useState(() => sources.find(c => c.id === initial?.fromId)?.id ?? sources.find(c => c.id !== ARC_CHAIN)?.id ?? sources[0]?.id ?? '')
   const [toId, setToId] = useState(() => sources.find(c => c.id === ARC_CHAIN)?.id ?? sources[0]?.id ?? '')
   const [tokenIn, setTokenIn] = useState<string>('NATIVE')
   const [tokenOut, setTokenOut] = useState<string>('USDC')
-  const [amount, setAmount] = useState('')
+  const [amount, setAmount] = useState(initial?.amount ?? '')
   const [slippage, setSlippage] = useState(50)
   const [busy, setBusy] = useState<'send' | null>(null)
   const [progress, setProgress] = useState('')

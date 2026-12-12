@@ -15,10 +15,10 @@ interface Reviewed { key: string; account: string; amount: string; speed: Speed;
 /** Names people know: the bridge calls Circle's wrapped ETH "wETH". */
 const bridgeName = (token: string): string => (token === 'WETH' ? 'wETH' : token === 'CIRBTC' ? 'cirBTC' : token)
 
-export function BridgeTab() {
+export function BridgeTab({ onSwapInstead }: { onSwapInstead: (fromId: string, amount: string) => void }) {
   const chains = useMemo(() => listChains('bridge'), [])
   const { getAdapter, getQuoteAdapter, address, isConnected } = useKitAdapter(chains)
-  const [token, setToken] = useState<string>('USDC')
+  const [pickedToken, setToken] = useState<string>('USDC')
   const [fromId, setFromId] = useState(() => chains.find(c => c.id !== ARC_CHAIN)?.id ?? chains[0]?.id ?? '')
   const [toId, setToId] = useState<string>(ARC_CHAIN)
   const [amount, setAmount] = useState('')
@@ -30,14 +30,19 @@ export function BridgeTab() {
 
   // USDC runs over CCTP on every chain. EURC, cirBTC and wETH run over CCTPx, which only some chains carry,
   // and the SDK checks the exact route against Circle's registry when it quotes.
-  const options = useMemo(() => (token === 'USDC' ? chains : chains.filter(c => c.cctpx)), [token, chains])
+  const options = useMemo(() => (pickedToken === 'USDC' || pickedToken === 'NATIVE' ? chains : chains.filter(c => c.cctpx)), [pickedToken, chains])
   const safeFrom = options.some(c => c.id === fromId) ? fromId : (options.find(c => c.id !== ARC_CHAIN)?.id ?? options[0]?.id ?? '')
   const safeTo = toId !== safeFrom && options.some(c => c.id === toId) ? toId : (options.find(c => c.id !== safeFrom)?.id ?? '')
   const from = options.find(c => c.id === safeFrom)
+  // The chain's own coin (ETH on Base or Ethereum) can be picked here, but it cannot cross as itself, so it hands over to Swap.
+  const tokens: readonly string[] = safeFrom === ARC_CHAIN ? BRIDGE_TOKENS : ['NATIVE', ...BRIDGE_TOKENS]
+  const token = tokens.includes(pickedToken) ? pickedToken : 'USDC'
+  const nativeLabel = `${from?.nativeSymbol ?? 'Native'} (native)`
+  const labelFor = (t: string): string => (t === 'NATIVE' ? nativeLabel : bridgeName(t))
   const to = options.find(c => c.id === safeTo)
   const { holdings, loading: loadingBalances } = useBalances(from, address, refresh)
   const key = `${token}|${safeFrom}|${safeTo}|${amount}|${speed}|${address ?? ''}`
-  const canQuote = isConnected && !!from && !!to && isValidAmount(amount) && busy === null
+  const canQuote = isConnected && !!from && !!to && token !== 'NATIVE' && isValidAmount(amount) && busy === null
 
   const { quote: reviewed, isStale, quoting, error: quoteError } = useAutoQuote<Reviewed>({
     enabled: canQuote,
@@ -80,14 +85,24 @@ export function BridgeTab() {
         <ChainSelect label="To" value={safeTo} onChange={setToId} chains={options.filter(c => c.id !== safeFrom)} />
       </div>
       <PayBox
-        label="You send" chain={from} tokens={BRIDGE_TOKENS} token={token} onToken={setToken}
-        amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances} labelFor={bridgeName}
+        label="You send" chain={from} tokens={tokens} token={token} onToken={setToken}
+        amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances} labelFor={labelFor}
       />
+      {token === 'NATIVE' && (
+        <div className="card card-teal space-y-2">
+          <Notice tone="info">
+            {from?.nativeSymbol ?? 'This coin'} cannot cross as itself, because Arc does not have it. Swap turns your {from?.nativeSymbol ?? 'coin'} into USDC or EURC on Arc in one step.
+          </Notice>
+          <button type="button" className="btn-primary w-full" onClick={() => onSwapInstead(safeFrom, amount)}>
+            Swap {from?.nativeSymbol ?? 'coin'} to USDC on Arc instead
+          </button>
+        </div>
+      )}
       <ReceiveBox
         amountText={fresh && reviewed ? `≈ ${fmt(reviewed.amount)}` : quoting ? 'Getting quote…' : '—'}
-        footer={<>{bridgeName(token)} on {to?.label}, sent to your own wallet. The address cannot be changed here.</>}
+        footer={<>{labelFor(token === 'NATIVE' ? 'USDC' : token)} on {to?.label}, sent to your own wallet. The address cannot be changed here.</>}
       >
-        <span className="rounded-full px-3 py-1 text-sm font-semibold text-[var(--ink)]" style={{ background: 'rgba(20,184,166,0.14)', border: '1px solid rgba(20,184,166,0.35)' }}>{bridgeName(token)}</span>
+        <span className="rounded-full px-3 py-1 text-sm font-semibold text-[var(--ink)]" style={{ background: 'rgba(20,184,166,0.14)', border: '1px solid rgba(20,184,166,0.35)' }}>{token === 'NATIVE' ? 'USDC' : bridgeName(token)}</span>
       </ReceiveBox>
       {token !== 'USDC' && (
         <p className="text-[11px] text-[var(--muted)]">

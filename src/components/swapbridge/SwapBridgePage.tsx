@@ -10,7 +10,7 @@ type Tab = 'swap' | 'bridge'
 
 const TABS: { id: Tab; label: string; blurb: string }[] = [
   { id: 'swap', label: 'Swap', blurb: 'Pay with any token on any chain and receive any token on any chain. USDC on Arc is picked for you.' },
-  { id: 'bridge', label: 'Bridge', blurb: 'Move USDC between chains with Circle CCTP.' },
+  { id: 'bridge', label: 'Bridge', blurb: 'Move the same token between chains with Circle CCTP. Your ETH goes through Swap.' },
 ]
 
 const STEPS = [
@@ -21,6 +21,7 @@ const STEPS = [
 
 export function SwapBridgePage({ onNavigate }: { onNavigate: (page: Page) => void }) {
   const [tab, setTab] = useState<Tab>('swap')
+  const [handoff, setHandoff] = useState<{ fromId: string; amount: string; n: number }>({ fromId: '', amount: '', n: 0 })
 
   return (
     <div style={{ maxWidth: 640 }} className="space-y-5">
@@ -68,8 +69,8 @@ export function SwapBridgePage({ onNavigate }: { onNavigate: (page: Page) => voi
       <p className="text-xs text-[var(--muted)] -mt-2">{TABS.find(t => t.id === tab)?.blurb}</p>
 
       <div className="card card-blue">
-        {tab === 'swap' && <SwapTab onGoVaults={() => onNavigate('vaults')} />}
-        {tab === 'bridge' && <BridgeTab />}
+        {tab === 'swap' && <SwapTab key={handoff.n} initial={handoff} onGoVaults={() => onNavigate('vaults')} />}
+        {tab === 'bridge' && <BridgeTab onSwapInstead={(fromId, amount) => { setHandoff(h => ({ fromId, amount, n: h.n + 1 })); setTab('swap') }} />}
       </div>
     </div>
   )
