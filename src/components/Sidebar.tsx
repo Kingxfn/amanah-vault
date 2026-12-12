@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Logo } from './brand/Logo'
 import {
   LayoutDashboard, Vault, PlusCircle, Search, BookOpen, Gift, Menu, X, ArrowLeftRight,
 } from 'lucide-react'
@@ -122,10 +123,7 @@ export function Sidebar({ page, onNavigate }: Props) {
     <aside style={{ ...S.sidebar, width: S.sidebar.width, minHeight: '100dvh' }}>
       {/* Logo */}
       <div style={S.logo}>
-        <div style={S.logoIcon}>
-          <Vault size={16} color="#fff" />
-        </div>
-        <span style={S.logoText}>AmanahVault</span>
+        <Logo size={36} />
       </div>
 
       {/* Nav */}
@@ -163,10 +161,7 @@ export function MobileNav({ page, onNavigate }: Props) {
         padding: '10px 16px',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ ...S.logoIcon, width: 26, height: 26, borderRadius: 8 }}>
-            <Vault size={13} color="#fff" />
-          </div>
-          <span style={{ ...S.logoText, fontSize: 13 }}>AmanahVault</span>
+          <Logo size={28} />
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#90b4e0', fontSize: 13 }}>
@@ -219,8 +214,7 @@ export function MobileNav({ page, onNavigate }: Props) {
             pointerEvents: 'auto' as const,
           }}>
             <div style={{ ...S.logo, paddingBottom: 14 }}>
-              <div style={S.logoIcon}><Vault size={16} color="#fff" /></div>
-              <span style={S.logoText}>AmanahVault</span>
+              <Logo size={32} />
               <button
                 onClick={() => setOpen(false)}
                 style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: '#6a849f' }}
