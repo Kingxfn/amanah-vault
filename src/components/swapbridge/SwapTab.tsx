@@ -261,12 +261,8 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
               <Row label="Speed" value="Fast transfer" />
             </div>
           )}
-          {IS_MAINNET && <Notice tone="warn">This uses real money on mainnet and cannot be undone. Start with a small amount.</Notice>}
           {reviewed.mode === 'swap' && Number(reviewed.quote.estimatedOutput.amount) > 100 && (
             <Notice tone="warn">This is more than about 100 USD. Double check the chain, token and amount.</Notice>
-          )}
-          {reviewed.mode === 'swap' && (
-            <Notice tone="info">Swaps are routed through a swap service provider (a third-party aggregator such as LiFi, or Circle). The provider can change by route, and you are subject to its terms.</Notice>
           )}
           <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={busy !== null} onClick={() => void confirm()}>
             {busy === 'send'
