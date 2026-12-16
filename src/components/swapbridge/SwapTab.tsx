@@ -10,7 +10,7 @@ import { useUsdPrice, formatUsd } from '@/kit/useUsdPrice'
 import { useAutoQuote } from '@/kit/useAutoQuote'
 import { WalletPicker } from '../WalletPicker'
 import {
-  ChainSelect, PayBox, ReceiveBox, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
+  ChainSelect, PayBox, ReceiveBox, labelFees, describeRoute, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
   pillStyle, fmt,
 } from './shared'
 
@@ -210,10 +210,12 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
                 <Row label="Rate" value={`1 ${tokenLabel(String(reviewed.request.tokenIn), from)} ≈ ${fmt(String(Number(reviewed.quote.estimatedOutput.amount) / Number(reviewed.request.amountIn)))} ${reviewed.quote.estimatedOutput.token}`} />
               )}
               <Row label="Minimum received" value={`${reviewed.quote.stopLimit.amount} ${reviewed.quote.stopLimit.token}`} />
-              {(reviewed.quote.fees ?? []).filter(f => f.amount !== null).map((f, i) => (
-                <Row key={i} label={`Fee (${f.type})`} value={`${fmt(f.amount)} ${f.token}`} />
+              {labelFees((reviewed.quote.fees ?? []).filter(f => f.amount !== null), (reviewed.quote.route?.steps ?? []) as never).map((f, i) => (
+                <Row key={i} label={f.label} value={`${fmt(f.amount)} ${f.token}`} />
               ))}
-              {reviewed.quote.route?.provider && <Row label="Routed by" value={reviewed.quote.route.provider} />}
+              {reviewed.quote.route?.provider && (
+                <Row label="Routed by" value={`${reviewed.quote.route.provider}${describeRoute((reviewed.quote.route.steps ?? []) as never) ? `: ${describeRoute((reviewed.quote.route.steps ?? []) as never)}` : ''}`} />
+              )}
             </div>
           ) : (
             <div className="space-y-1.5">

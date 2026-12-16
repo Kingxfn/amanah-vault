@@ -204,3 +204,30 @@ export function ReceiveBox({ amountText, children, footer, usdText }: { amountTe
     </div>
   )
 }
+
+
+type RouteStep = { type?: string; toolName?: string; tool?: string }
+
+/**
+ * Gives each fee in a quote a plain name. The service reports every swap or bridge step as "swap", so the
+ * steps of the route (for example a swap, then a bridge) are used to tell them apart.
+ */
+export function labelFees<T extends { type: string }>(fees: T[], steps: RouteStep[]): (T & { label: string })[] {
+  let next = 0
+  return fees.map(f => {
+    if (f.type === 'gas') return { ...f, label: 'Network fee (gas)' }
+    if (f.type === 'provider') return { ...f, label: 'Service fee' }
+    if (f.type === 'swap') {
+      const step = steps[next++]
+      const tool = step ? (step.toolName ?? step.tool) : undefined
+      if (step?.type === 'cross') return { ...f, label: tool ? `Bridge fee (${tool})` : 'Bridge fee' }
+      return { ...f, label: tool ? `Swap fee (${tool})` : 'Swap fee' }
+    }
+    return { ...f, label: `Fee (${f.type})` }
+  })
+}
+
+/** "OKX Dex Aggregator, then AcrossV4" for a route's steps. */
+export function describeRoute(steps: RouteStep[]): string {
+  return steps.map(st => st.toolName ?? st.tool).filter(Boolean).join(', then ')
+}
