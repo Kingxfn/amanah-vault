@@ -108,7 +108,7 @@ export function Row({ label, value }: { label: string; value: ReactNode }) {
 const BOX = { background: 'rgba(8,13,28,0.75)', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 16, padding: 14 } as const
 
 /** Cuts a long decimal string down without rounding up, so the amount never exceeds the balance. */
-const floorDecimals = (value: string, places = 8): string => {
+export const floorDecimals = (value: string, places = 8): string => {
   const [whole, frac = ''] = value.split('.')
   const cut = frac.slice(0, places).replace(/0+$/, '')
   return cut ? `${whole}.${cut}` : whole

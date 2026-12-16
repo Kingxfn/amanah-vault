@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, ArrowUpDown } from 'lucide-react'
 import {
   kit, listChains, txUrl, friendlyKitError, asChain, asToken, rememberSwap, recallSwap, forgetSwap,
   ARC_CHAIN, IS_MAINNET, buildBridgeParams, BRIDGE_ALIAS, type SwapRequest, type SwapQuote, type BridgeQuote, type BridgeOutcome, type SwapOutcome, type SwapFinal,
@@ -10,7 +10,7 @@ import { useUsdPrice, formatUsd } from '@/kit/useUsdPrice'
 import { useAutoQuote } from '@/kit/useAutoQuote'
 import { WalletPicker } from '../WalletPicker'
 import {
-  ChainSelect, PayBox, ReceiveBox, labelFees, describeRoute, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
+  ChainSelect, PayBox, ReceiveBox, labelFees, describeRoute, floorDecimals, Notice, ExplorerLink, Row, SWAP_TOKENS, isValidAmount, tokenLabel,
   pillStyle, fmt,
 } from './shared'
 
@@ -48,6 +48,8 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
   const [saved] = useState(() => recallSwap())
   const [statusText, setStatusText] = useState('')
   const [refresh, setRefresh] = useState(0)
+  const [turns, setTurns] = useState(0)
+  const [flipMemo, setFlipMemo] = useState<{ sides: string; amount: string } | null>(null)
 
   const from = sources.find(c => c.id === fromId)
   const to = sources.find(c => c.id === toId)
@@ -90,6 +92,26 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
     },
   })
   const fresh = reviewed !== null
+
+  // Swap the two sides: what you receive becomes what you pay. If there is a quote, its amount carries over.
+  function flip() {
+    if (busy !== null) return
+    const nextIn = safeOut
+    const nextOut = token
+    const carried = reviewed ? floorDecimals(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : amount
+    setFromId(toId)
+    setToId(fromId)
+    setTokenIn(nextIn)
+    setTokenOut(nextOut)
+    // Flipping straight back puts the amount you had typed back, instead of the amount of the reverse quote.
+    const sidesNow = `${fromId}|${toId}|${token}|${safeOut}`
+    const sidesAfter = `${toId}|${fromId}|${safeOut}|${token}`
+    setAmount(flipMemo && flipMemo.sides === sidesAfter ? flipMemo.amount : carried)
+    setFlipMemo({ sides: sidesNow, amount })
+    setError(null)
+    setTurns(t => t + 1)
+  }
+
 
   async function confirm() {
     if (!reviewed || !from) return
@@ -157,6 +179,15 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
         label="You pay" chain={from} tokens={tokensIn} token={token} onToken={setTokenIn}
         amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances} price={priceIn}
       />
+      <div className="flex justify-center" style={{ margin: '-6px 0' }}>
+        <button
+          type="button" onClick={flip} disabled={busy !== null} aria-label="Swap the two sides" title="Swap the two sides"
+          className="flex items-center justify-center rounded-full transition-colors hover:border-[#4a86e0]"
+          style={{ width: 40, height: 40, background: 'rgba(14,22,48,0.95)', border: '1px solid rgba(255,255,255,0.16)', color: '#9db6d6', cursor: busy !== null ? 'not-allowed' : 'pointer' }}
+        >
+          <ArrowUpDown size={17} style={{ transition: 'transform 0.35s ease', transform: `rotate(${turns * 180}deg)` }} />
+        </button>
+      </div>
       <ChainSelect label="To chain" value={toId} onChange={setToId} chains={sources} />
       <ReceiveBox
         usdText={(() => { const out = fresh && reviewed ? Number(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : NaN; return priceOut && Number.isFinite(out) ? formatUsd(out * priceOut) : undefined })()}
