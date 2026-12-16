@@ -123,7 +123,7 @@ export function Sidebar({ page, onNavigate }: Props) {
     <aside style={{ ...S.sidebar, width: S.sidebar.width, minHeight: '100dvh' }}>
       {/* Logo */}
       <div style={S.logo}>
-        <Logo size={36} />
+        <Logo size={40} />
       </div>
 
       {/* Nav */}

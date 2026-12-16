@@ -1,12 +1,10 @@
 /**
- * The AmanahVault mark, using the original logo artwork (public/brand). Small sizes use a simpler
- * version of the same artwork (shield, ring and check) so the fine details do not blur.
+ * The AmanahVault mark, using the original logo artwork (public/brand) at every size.
  */
-const FULL = { src: '/brand/logo-mark.svg', ratio: 611.94 / 524 }
-const SIMPLE = { src: '/brand/logo-mark-simple.svg', ratio: 611.94 / 524 }
+const ART = { src: '/brand/logo-mark.svg', ratio: 611.94 / 524 }
 
 export function BrandMark({ size = 32, className }: { size?: number; className?: string }) {
-  const art = size < 48 ? SIMPLE : FULL
+  const art = ART
   return (
     <img
       src={art.src}
