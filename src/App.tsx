@@ -236,7 +236,7 @@ function Dashboard({ onNavigate }: { onNavigate: (p: Page) => void }) {
         <StatCard
           accent="teal"
           value="USDC"
-          label="Arc Testnet"
+          label={NETWORK_LABEL}
           icon={<Send size={18} color="#14b8a6" />}
         />
         <StatCard
@@ -572,7 +572,7 @@ function HowItWorksPage() {
         How it works
       </h2>
       <p style={{ fontSize: 13, color: '#6a849f', marginBottom: 24, lineHeight: 1.65 }}>
-        AmanahVault is a non-custodial, multi-tenant USDC vault on Arc Testnet.
+        AmanahVault is a non-custodial, multi-tenant USDC vault on {NETWORK_LABEL}.
         No admin keys, no upgradeability, no proxies.
       </p>
 
