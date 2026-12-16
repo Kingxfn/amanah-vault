@@ -261,9 +261,6 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
               <Row label="Speed" value="Fast transfer" />
             </div>
           )}
-          {reviewed.mode === 'swap' && Number(reviewed.quote.estimatedOutput.amount) > 100 && (
-            <Notice tone="warn">This is more than about 100 USD. Double check the chain, token and amount.</Notice>
-          )}
           <button type="button" className="btn-primary w-full flex items-center justify-center gap-2" disabled={busy !== null} onClick={() => void confirm()}>
             {busy === 'send'
               ? <><Loader2 size={15} className="animate-spin" />{progress || 'Working…'}</>
