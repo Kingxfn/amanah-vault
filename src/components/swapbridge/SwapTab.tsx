@@ -6,6 +6,7 @@ import {
 } from '@/kit/kit'
 import { useKitAdapter } from '@/kit/useKitAdapter'
 import { useBalances } from '@/kit/useBalances'
+import { useUsdPrice, formatUsd } from '@/kit/useUsdPrice'
 import { useAutoQuote } from '@/kit/useAutoQuote'
 import { WalletPicker } from '../WalletPicker'
 import {
@@ -63,6 +64,8 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
   const sameAsset = token === safeOut && !sameChain && token !== 'WETH' && Boolean(BRIDGE_ALIAS[token])
   const routable = token === 'USDC' ? bridgeIds.has(fromId) && bridgeIds.has(toId) : Boolean(from?.cctpx && to?.cctpx)
   const mode: 'swap' | 'bridge' = sameAsset && routable ? 'bridge' : 'swap'
+  const priceIn = useUsdPrice(from, token)
+  const priceOut = useUsdPrice(to, safeOut)
   const key = `${mode}|${fromId}|${toId}|${token}|${safeOut}|${amount}|${slippage}|${address ?? ''}`
   const canQuote = isConnected && !!from && !!to && !!safeOut && isValidAmount(amount) && busy === null
 
@@ -152,10 +155,11 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
       <ChainSelect label="From chain" value={fromId} onChange={setFromId} chains={sources} />
       <PayBox
         label="You pay" chain={from} tokens={tokensIn} token={token} onToken={setTokenIn}
-        amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances}
+        amount={amount} onAmount={setAmount} holdings={holdings} loading={loadingBalances} price={priceIn}
       />
       <ChainSelect label="To chain" value={toId} onChange={setToId} chains={sources} />
       <ReceiveBox
+        usdText={(() => { const out = fresh && reviewed ? Number(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : NaN; return priceOut && Number.isFinite(out) ? formatUsd(out * priceOut) : undefined })()}
         amountText={fresh && reviewed ? fmt(reviewed.mode === 'swap' ? reviewed.quote.estimatedOutput.amount : reviewed.amount) : quoting ? 'Getting quote…' : '—'}
         footer={<>Sent to your own wallet{address ? <span className="font-mono"> {address.slice(0, 6)}…{address.slice(-4)}</span> : null} on {to?.label ?? 'the other chain'}. The address cannot be changed here.</>}
       >
@@ -202,6 +206,9 @@ export function SwapTab({ onGoVaults, initial }: { onGoVaults: () => void; initi
             <div className="space-y-1.5">
               <Row label="You send" value={`${reviewed.request.amountIn} ${tokenLabel(String(reviewed.request.tokenIn), from)} on ${from?.label}`} />
               <Row label="You receive (estimate)" value={`${reviewed.quote.estimatedOutput.amount} ${reviewed.quote.estimatedOutput.token} on ${to?.label}`} />
+              {Number(reviewed.request.amountIn) > 0 && Number(reviewed.quote.estimatedOutput.amount) > 0 && (
+                <Row label="Rate" value={`1 ${tokenLabel(String(reviewed.request.tokenIn), from)} ≈ ${fmt(String(Number(reviewed.quote.estimatedOutput.amount) / Number(reviewed.request.amountIn)))} ${reviewed.quote.estimatedOutput.token}`} />
+              )}
               <Row label="Minimum received" value={`${reviewed.quote.stopLimit.amount} ${reviewed.quote.stopLimit.token}`} />
               {(reviewed.quote.fees ?? []).filter(f => f.amount !== null).map((f, i) => (
                 <Row key={i} label={`Fee (${f.type})`} value={`${fmt(f.amount)} ${f.token}`} />

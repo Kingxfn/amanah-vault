@@ -11,7 +11,7 @@ const NAV: { id: Page; label: string; icon: typeof Vault; badge?: string }[] = [
   { id: 'vaults',  label: 'My Vaults',      icon: Vault           },
   { id: 'create',  label: 'Create Vault',   icon: PlusCircle      },
   { id: 'inherit', label: 'Inheritance',    icon: Gift            },
-  { id: 'swap',    label: 'Swap & Bridge',  icon: ArrowLeftRight, badge: 'New' },
+  { id: 'swap',    label: 'Swap',  icon: ArrowLeftRight, badge: 'New' },
   { id: 'release', label: 'Vault Lookup',   icon: Search          },
   { id: 'howto',   label: 'How It Works',   icon: BookOpen        },
 ]

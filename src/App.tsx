@@ -19,7 +19,7 @@ import { getUsdc } from './onchain-facts'
 import { formatUsdc } from './onchain-money'
 import { CHAIN_ID } from './utils'
 
-// Circle's App Kit is large, so it only loads when someone opens Swap & Bridge.
+// Circle's App Kit is large, so it only loads when someone opens Swap.
 const SwapBridgePage = lazy(() => import('./components/swapbridge/SwapBridgePage').then(m => ({ default: m.SwapBridgePage })))
 
 const NETWORK_LABEL = chainName()
@@ -477,7 +477,7 @@ export default function App() {
           )}
           {page === 'inherit' && <ChainGuard><InheritancePage /></ChainGuard>}
           {page === 'swap'    && (
-            <Suspense fallback={<p style={{ fontSize: 13, color: '#6a849f' }}>Loading Swap &amp; Bridge…</p>}>
+            <Suspense fallback={<p style={{ fontSize: 13, color: '#6a849f' }}>Loading Swap…</p>}>
               <SwapBridgePage onNavigate={setPage} />
             </Suspense>
           )}

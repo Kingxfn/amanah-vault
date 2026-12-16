@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { formatUnits } from 'viem'
+import { formatUsd } from '@/kit/useUsdPrice'
 import type { KitChain } from '@/kit/kit'
 import type { Holding } from '@/kit/useBalances'
 
@@ -114,7 +115,7 @@ const floorDecimals = (value: string, places = 8): string => {
 }
 
 /** The "You pay" box of a swap screen: amount, token, what the wallet holds, and a Max button. */
-export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount, holdings, loading, labelFor }: {
+export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount, holdings, loading, labelFor, price }: {
   label: string
   chain?: KitChain
   tokens: readonly string[]
@@ -126,7 +127,10 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
   loading: boolean
   /** Optional names for tokens, for example wETH instead of WETH on the bridge. */
   labelFor?: (token: string) => string
+  /** Dollar price of one token, to show what the amount is worth. */
+  price?: number | null
 }) {
+  const usd = price && isValidAmount(amount) ? Number(amount) * price : null
   const name = (t: string) => (labelFor ? labelFor(t) : t === 'NATIVE' ? (chain?.nativeSymbol ?? 'Native') : tokenLabel(t, chain))
   const held = holdings?.[token]
   const nonZero = holdings ? Object.entries(holdings).filter(([, h]) => h.raw > 0n) : []
@@ -136,8 +140,10 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
     let raw = held.raw
     if (token === 'NATIVE') {
       // Keep a little of the native coin back so the network fee can still be paid.
-      const reserve = 2n * 10n ** BigInt(Math.max(held.decimals - 3, 0))
-      raw = raw > reserve ? raw - reserve : 0n
+      // A fixed amount would be more than a small balance, so it is capped at a twentieth of what the wallet holds.
+      const cap = 2n * 10n ** BigInt(Math.max(held.decimals - 3, 0))
+      const twentieth = raw / 20n
+      raw -= twentieth < cap ? twentieth : cap
     }
     onAmount(floorDecimals(formatUnits(raw, held.decimals)))
   }
@@ -166,7 +172,10 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
           ))}
         </select>
       </div>
-      {token === 'NATIVE' && <p className="text-[11px] text-[var(--muted)]">Max keeps a little back for the network fee.</p>}
+      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+        <span className="tabular-nums">{usd !== null ? `≈ ${formatUsd(usd)}` : ' '}</span>
+        {token === 'NATIVE' && <span>Max keeps a little back for the network fee.</span>}
+      </div>
       {holdings && (
         <p className="text-[11px] text-[var(--muted)] leading-relaxed">
           In your wallet on {chain?.label}:{' '}
@@ -182,7 +191,7 @@ export function PayBox({ label, chain, tokens, token, onToken, amount, onAmount,
 }
 
 /** The "You receive" box: the quoted amount once there is one, and where it will land. */
-export function ReceiveBox({ amountText, children, footer }: { amountText: string; children: ReactNode; footer?: ReactNode }) {
+export function ReceiveBox({ amountText, children, footer, usdText }: { amountText: string; children: ReactNode; footer?: ReactNode; usdText?: string }) {
   return (
     <div style={BOX} className="space-y-2">
       <span className="label-sm">You receive</span>
@@ -190,6 +199,7 @@ export function ReceiveBox({ amountText, children, footer }: { amountText: strin
         <span className="tabular-nums text-[var(--ink)]" style={{ fontSize: 22, fontWeight: 700 }}>{amountText}</span>
         {children}
       </div>
+      {usdText && <div className="text-[11px] text-[var(--muted)] tabular-nums">≈ {usdText}</div>}
       {footer && <div className="text-[11px] leading-relaxed text-[var(--muted)]">{footer}</div>}
     </div>
   )
