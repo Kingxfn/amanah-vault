@@ -138,7 +138,7 @@ export function friendlyKitError(err: unknown): string {
   }
   if (isKitError(err)) {
     if (err.name === 'INPUT_UNSUPPORTED_TOKEN') return 'That token is not available on this chain. Pick another token or chain.'
-    if (err.name === 'INPUT_UNSUPPORTED_ROUTE') return 'There is no route for this pair right now. Try a different token or chain.'
+    if (err.name === 'INPUT_UNSUPPORTED_ROUTE') return 'No route was found for this exact amount and pair. Very small amounts often have none, so try a little more. Otherwise try a different token, or try again in a minute.'
     if (err.name === 'INPUT_INVALID_AMOUNT') return 'That amount is too small or not valid for this route.'
     if (err.name === 'BALANCE_INSUFFICIENT_TOKEN') return 'Your wallet does not have enough of that token on this chain.'
     if (err.name === 'BALANCE_INSUFFICIENT_GAS') return 'Your wallet needs a little of the chain\'s gas token to pay the network fee.'
