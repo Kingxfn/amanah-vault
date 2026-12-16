@@ -9,7 +9,7 @@ import {
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
 import { VaultHistoryPanel } from './VaultHistoryPanel'
-import { copyText, vaultShareMessage } from '@/share'
+import { copyText, vaultShareLink } from '@/share'
 import { RefreshCw, ExternalLink, ChevronDown, ChevronUp, Users, CalendarPlus, History, Copy, Check, Share2 } from 'lucide-react'
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
@@ -224,10 +224,10 @@ export function VaultCard({ vaultId }: Props) {
             </span>
             <button
               type="button"
-              onClick={() => { void copyText(vaultShareMessage(vaultId)).then(ok => { if (ok) { setShared(true); setTimeout(() => setShared(false), 1800) } }) }}
+              onClick={() => { void copyText(vaultShareLink(vaultId)).then(ok => { if (ok) { setShared(true); setTimeout(() => setShared(false), 1800) } }) }}
               className="text-xs text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex items-center gap-1 rounded px-1.5 py-0.5"
               style={{ border: '1px solid rgba(255,255,255,0.12)' }}
-              title="Copy the vault ID and a message to send to your family"
+              title="Copy the link to this vault"
             >
               {shared ? <Check size={11} /> : <Share2 size={11} />}
               {shared ? 'Copied' : 'Share'}

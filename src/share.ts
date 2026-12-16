@@ -23,6 +23,11 @@ export function vaultShareUrl(vaultId: bigint): string | null {
   return `${getShareBase()}/?vault=${vaultId.toString()}`
 }
 
+/** What the Share button on a vault card copies: just the link. Testnet vaults have no public link, so only the ID. */
+export function vaultShareLink(vaultId: bigint): string {
+  return vaultShareUrl(vaultId) ?? `Vault #${vaultId.toString()}`
+}
+
 export function vaultShareMessage(vaultId: bigint): string {
   const url = vaultShareUrl(vaultId)
   const lines = [
