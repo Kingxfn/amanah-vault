@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { Logo } from './brand/Logo'
 import {
-  LayoutDashboard, Vault, PlusCircle, Search, BookOpen, Gift, Menu, X, ArrowLeftRight,
+  LayoutDashboard, Vault, CalendarCheck, PlusCircle, Search, BookOpen, Gift, Menu, X, ArrowLeftRight,
 } from 'lucide-react'
 
-export type Page = 'summary' | 'vaults' | 'create' | 'inherit' | 'swap' | 'release' | 'howto'
+export type Page = 'summary' | 'vaults' | 'checkin' | 'create' | 'inherit' | 'swap' | 'release' | 'howto'
 
 const NAV: { id: Page; label: string; icon: typeof Vault; badge?: string }[] = [
   { id: 'summary', label: 'Dashboard',      icon: LayoutDashboard },
   { id: 'vaults',  label: 'My Vaults',      icon: Vault           },
+  { id: 'checkin', label: 'Check-in',       icon: CalendarCheck, badge: 'New' },
   { id: 'create',  label: 'Create Vault',   icon: PlusCircle      },
   { id: 'inherit', label: 'Inheritance',    icon: Gift            },
   { id: 'swap',    label: 'Swap',  icon: ArrowLeftRight, badge: 'New' },

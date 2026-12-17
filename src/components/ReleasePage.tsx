@@ -3,13 +3,16 @@ import { useReadContract, useWriteContract, useWaitForTransactionReceipt, useAcc
 import { erc20Abi } from 'viem'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from '@/contract'
 import {
-  formatUsdc, formatAddress, formatCountdown,
+  formatUsdc, formatCountdown,
   parseOnchainError, parseUsdcInput, txExplorerUrl, CHAIN_ID, EXPLORER_BASE,
 } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
-import { ExternalLink, Search, Shield, AlertTriangle, ChevronDown, ChevronUp, Send, History } from 'lucide-react'
+import { AddrLabel } from './AddrLabel'
+import { ExternalLink, Search, Shield, AlertTriangle, ChevronDown, ChevronUp, Send, History, ShieldCheck } from 'lucide-react'
 import { VaultHistoryPanel } from './VaultHistoryPanel'
+import { VaultCertificate } from './VaultCertificate'
+import { wantsCertificateFromUrl } from '@/share'
 import { ChainGuard } from './ChainGuard'
 
 const USDC_ADDRESS = (getUsdc(CHAIN_ID)?.address ?? '0x3600000000000000000000000000000000000000') as `0x${string}`
@@ -21,6 +24,7 @@ export function ReleasePage({ initialVaultId }: { initialVaultId?: bigint } = {}
   const [vaultIdInput, setVaultIdInput] = useState(() => (initialVaultId ? initialVaultId.toString() : ''))
   const [vaultId, setVaultId] = useState<bigint | null>(() => initialVaultId ?? null)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [certOpen, setCertOpen] = useState(() => wantsCertificateFromUrl())
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [txError, setTxError] = useState<string | null>(null)
   const [startConfirmed, setStartConfirmed] = useState(false)
@@ -181,9 +185,19 @@ export function ReleasePage({ initialVaultId }: { initialVaultId?: bigint } = {}
       {/* Vault details */}
       {vault && vaultId !== null && (
         <ChainGuard>
+          {certOpen && <VaultCertificate vaultId={vaultId} onClose={() => setCertOpen(false)} />}
           <div className="card card-purple space-y-4">
             <div className="flex items-center justify-between">
-              <span className="label-sm">Vault #{vaultId.toString()}</span>
+              <span className="flex items-center gap-2">
+                <span className="label-sm">Vault #{vaultId.toString()}</span>
+                <button
+                  type="button" onClick={() => setCertOpen(true)} title="Open the certificate for this vault"
+                  className="text-xs text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex items-center gap-1 rounded px-1.5 py-0.5"
+                  style={{ border: '1px solid rgba(255,255,255,0.12)' }}
+                >
+                  <ShieldCheck size={11} /> Certificate
+                </button>
+              </span>
               <span className="text-xs font-semibold px-2 py-0.5 rounded-full border" style={statusStyle}>
                 {statusText}
               </span>
@@ -192,7 +206,7 @@ export function ReleasePage({ initialVaultId }: { initialVaultId?: bigint } = {}
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <div className="text-xs text-[var(--muted)] mb-0.5">Owner</div>
-                <div className="font-mono text-[var(--ink-2)]">{formatAddress(owner!)}</div>
+                <div className="text-[var(--ink-2)]"><AddrLabel address={owner!} editable /></div>
               </div>
               <div>
                 <div className="text-xs text-[var(--muted)] mb-0.5">Vault balance</div>

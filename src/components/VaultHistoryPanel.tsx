@@ -5,6 +5,7 @@ import {
   ArrowDownToLine, ArrowUpFromLine, CheckCircle2, Users, Flag, Undo2, Unlock, HandCoins, Sparkles, ExternalLink, type LucideIcon,
 } from 'lucide-react'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from '@/contract'
+import { useNames } from '@/names'
 import { CHAIN_ID, formatAddress, formatUsdc, txExplorerUrl } from '@/utils'
 import {
   scanChanges, retrying, loadCachedHistory, saveCachedHistory, mergeEvents, firstBlockHint,
@@ -32,8 +33,8 @@ function span(seconds: bigint | undefined): string {
   return `${s} seconds`
 }
 
-function detail(e: HistoryEvent): string {
-  const who = e.actor ? formatAddress(e.actor) : ''
+function detail(e: HistoryEvent, names: Record<string, string>): string {
+  const who = e.actor ? (names[e.actor.toLowerCase()] ?? formatAddress(e.actor)) : ''
   const n = e.count !== undefined ? `${e.count} beneficiar${e.count === 1n ? 'y' : 'ies'}` : ''
   switch (e.kind) {
     case 'created':          return `Check-in every ${span(e.interval)}, ${span(e.window)} release delay, ${n}`
@@ -85,6 +86,7 @@ const cacheKeyFor = (vaultId: bigint) => `amanah:history:v2:${CHAIN_ID}:${AMANA_
 
 /** Everything that has happened to one vault, newest first. Works for owners and visitors alike. */
 export function VaultHistoryPanel({ vaultId }: { vaultId: bigint }) {
+  const names = useNames()
   const publicClient = usePublicClient({ chainId: CHAIN_ID })
   const [events, setEvents] = useState<HistoryEvent[] | null>(() => loadCachedHistory(cacheKeyFor(vaultId))?.events ?? null)
   const [loading, setLoading] = useState(true)
@@ -222,7 +224,7 @@ export function VaultHistoryPanel({ vaultId }: { vaultId: bigint }) {
                         </a>
                       )}
                     </div>
-                    <p className="text-xs text-[var(--ink-2)]" style={{ margin: '2px 0 0', overflowWrap: 'anywhere' }}>{detail(e)}</p>
+                    <p className="text-xs text-[var(--ink-2)]" style={{ margin: '2px 0 0', overflowWrap: 'anywhere' }}>{detail(e, names)}</p>
                     <p className="text-[11px] text-[var(--muted)]" style={{ margin: '2px 0 0' }}>{when(e.timestamp)}</p>
                   </div>
                 </li>

@@ -1,4 +1,4 @@
-import { readVaultFromUrl } from './share'
+import { readCheckinFromUrl, readVaultFromUrl } from './share'
 import { lazy, Suspense, useState } from 'react'
 import { useAccount, useConfig, useDisconnect, useReadContract } from 'wagmi'
 import { WalletPicker } from './components/WalletPicker'
@@ -12,6 +12,7 @@ import { MyVaults } from './components/MyVaults'
 import { CreateVaultForm } from './components/CreateVaultForm'
 import { ReleasePage } from './components/ReleasePage'
 import { InheritancePage } from './components/InheritancePage'
+import { CheckInCenter } from './components/CheckInCenter'
 import { ChainGuard } from './components/ChainGuard'
 import { addressExplorerUrl, chainName } from './utils'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from './contract'
@@ -402,7 +403,8 @@ function StatCard({
 export default function App() {
   // A link like /?vault=6 opens Vault Lookup with that vault already searched.
   const [lookupId, setLookupId] = useState<bigint | null>(() => readVaultFromUrl())
-  const [page, setPage] = useState<Page>(() => (readVaultFromUrl() !== null ? 'release' : 'summary'))
+  const [checkinId] = useState<bigint | null>(() => readCheckinFromUrl())
+  const [page, setPage] = useState<Page>(() => (readCheckinFromUrl() !== null ? 'checkin' : readVaultFromUrl() !== null ? 'release' : 'summary'))
 
   return (
     <div style={{
@@ -456,6 +458,7 @@ export default function App() {
         }}>
           {page === 'summary' && <Dashboard onNavigate={setPage} />}
           {page === 'vaults'  && <ChainGuard><MyVaults onOpenLookup={id => { setLookupId(id); setPage('release') }} /></ChainGuard>}
+          {page === 'checkin' && <ChainGuard><CheckInCenter focusId={checkinId} /></ChainGuard>}
           {page === 'create'  && (
             <ChainGuard>
               <div style={{ maxWidth: 540 }}>

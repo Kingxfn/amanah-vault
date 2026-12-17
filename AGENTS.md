@@ -75,3 +75,9 @@ bun run dev
 
 ## Swap & Bridge (branch swap-bridge, not merged to main)
 `src/components/swapbridge/*` plus `src/kit/*`. Built on Circle App Kit (`@circle-fin/app-kit` 1.24.1, `@circle-fin/adapter-viem-v2` 1.20.6, upgraded on this branch only). Tabs: Swap (pay chain and token to receive chain and token, same chain or cross-chain in one swap, with USDC on Arc preselected; USDC to USDC across chains goes over CCTP) and Bridge (USDC between chains). Quotes are fetched automatically as you type with a read-only adapter, so the wallet is only asked when you confirm. Chains come from `kit.getSupportedChains()`, filtered to the network the app runs on. Everything is quote first, then a click; the recipient is always the connected wallet. The page is lazy loaded and deliberately not inside ChainGuard because the wallet moves across chains. No swap or bridge transaction is ever sent by code or tests, only quotes were checked.
+
+## Family Pack (branch family-pack)
+- Check-in Center (`src/components/CheckInCenter.tsx`): all of your vaults, a large Check in button, and a recurring calendar reminder (`src/ics.ts`). `?checkin=ID` opens it with that vault first.
+- Names and address checks: names for addresses live only in this browser (`src/names.ts`, `AddrLabel`). The create form checks each beneficiary address (`src/addressCheck.ts`).
+- Vault certificate (`VaultCertificate.tsx`, `certificateImage.ts`): QR code, saved as a PNG. `?vault=ID&view=certificate` opens it.
+- No contract, config or env changes. Adds the `qrcode` package.

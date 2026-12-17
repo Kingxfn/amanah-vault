@@ -3,14 +3,17 @@ import { useAccount, useReadContract, useWriteContract, useWaitForTransactionRec
 import { erc20Abi } from 'viem'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from '@/contract'
 import {
-  formatUsdc, parseUsdcInput, formatAddress, formatCountdown,
+  formatUsdc, parseUsdcInput, formatCountdown, chainName,
   parseOnchainError, txExplorerUrl, CHAIN_ID, downloadIcs, EXPLORER_BASE,
 } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
+import { AddrLabel } from './AddrLabel'
+import { VaultCertificate } from './VaultCertificate'
 import { VaultHistoryPanel } from './VaultHistoryPanel'
-import { copyText, vaultShareLink } from '@/share'
-import { RefreshCw, ExternalLink, ChevronDown, ChevronUp, Users, CalendarPlus, History, Copy, Check, Share2 } from 'lucide-react'
+import { copyText, vaultShareLink, vaultCheckinUrl } from '@/share'
+import { canRemind, downloadReminder } from '@/ics'
+import { RefreshCw, ExternalLink, ChevronDown, ChevronUp, Users, CalendarPlus, History, Copy, Check, Share2, ShieldCheck } from 'lucide-react'
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
 
@@ -46,6 +49,7 @@ export function VaultCard({ vaultId }: Props) {
   const { address } = useAccount()
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   const [shared, setShared] = useState(false)
+  const [certOpen, setCertOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<ActionTab>(null)
   const [amountInput, setAmountInput] = useState('')
   const [txError, setTxError] = useState<string | null>(null)
@@ -214,6 +218,7 @@ export function VaultCard({ vaultId }: Props) {
 
   return (
     <div className={`card space-y-4 ${cardAccentClass}`} style={cardStyle}>
+      {certOpen && <VaultCertificate vaultId={vaultId} onClose={() => setCertOpen(false)} />}
 
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
@@ -231,6 +236,13 @@ export function VaultCard({ vaultId }: Props) {
             >
               {shared ? <Check size={11} /> : <Share2 size={11} />}
               {shared ? 'Copied' : 'Share'}
+            </button>
+            <button
+              type="button" onClick={() => setCertOpen(true)}
+              className="text-xs text-[var(--muted)] hover:text-[var(--ink)] transition-colors flex items-center gap-1 rounded px-1.5 py-0.5"
+              style={{ border: '1px solid rgba(255,255,255,0.12)' }} title="Open the certificate for this vault"
+            >
+              <ShieldCheck size={11} /> Certificate
             </button>
           </div>
           <div className="mt-0.5 flex items-center gap-2">
@@ -329,7 +341,7 @@ export function VaultCard({ vaultId }: Props) {
       {!released && (
         <button
           type="button"
-          onClick={() => downloadIcs(vaultId, deadline)}
+          onClick={() => (canRemind(Number(checkInInterval)) ? downloadReminder(vaultId, deadline, Number(checkInInterval), vaultCheckinUrl(vaultId), chainName()) : downloadIcs(vaultId, deadline))}
           className="btn-ghost text-xs flex items-center gap-1.5 w-full justify-center py-1.5"
         >
           <CalendarPlus size={13} />
@@ -342,7 +354,7 @@ export function VaultCard({ vaultId }: Props) {
         <div>
           <div className="font-medium text-[var(--ink-2)]">Owner</div>
           <div className="flex items-center font-mono">
-            {formatAddress(owner)}
+            <AddrLabel address={owner} editable />
             <CopyButton text={owner} />
           </div>
         </div>
@@ -567,7 +579,7 @@ function BeneficiaryRow({ vaultId, index }: { vaultId: bigint; index: number }) 
     <div className="flex items-center justify-between gap-2 text-xs">
       <div className="flex items-center gap-1 font-mono text-[var(--ink-2)] min-w-0">
         <span className="text-[var(--muted)] shrink-0">{index + 1}.</span>
-        <span className="truncate">{formatAddress(data[0])}</span>
+        <span className="truncate"><AddrLabel address={data[0]} editable /></span>
         <CopyButton text={data[0]} />
       </div>
       <span className="tabular-nums font-semibold text-[var(--success)] shrink-0">

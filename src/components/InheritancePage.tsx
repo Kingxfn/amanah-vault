@@ -5,6 +5,7 @@ import {
 import { erc20Abi } from 'viem'
 import { Gift, AlertTriangle, RefreshCw } from 'lucide-react'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from '@/contract'
+import { AddrLabel } from './AddrLabel'
 import { CHAIN_ID, formatUsdc, formatAddress, formatCountdown, parseOnchainError } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { TxResult } from './TxResult'
@@ -203,7 +204,7 @@ function InheritanceCard({ id, bps }: { id: bigint; bps: number }) {
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="label-sm">Vault #{id.toString()}</div>
-          <div className="text-xs text-[var(--muted)] mt-1">Owner {formatAddress(owner)}</div>
+          <div className="text-xs text-[var(--muted)] mt-1">Owner <AddrLabel address={owner} /></div>
         </div>
         <span className="text-xs font-semibold" style={{ color: status.color }}>{status.label}</span>
       </div>

@@ -1,19 +1,18 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useAccount, useWriteContract, useWaitForTransactionReceipt } from 'wagmi'
 import { decodeEventLog } from 'viem'
-import { Plus, Trash2, ExternalLink, Calendar } from 'lucide-react'
+import { Plus, ExternalLink, Calendar } from 'lucide-react'
 import { AMANA_VAULT_ADDRESS, AMANA_VAULT_ABI } from '@/contract'
 import { INTERVAL_OPTIONS, PENDING_WINDOW_OPTIONS, parseOnchainError, txExplorerUrl, EXPLORER_BASE } from '@/utils'
 import { TxResult } from './TxResult'
 import { ChainGuard } from './ChainGuard'
 import { VaultCreatedCard } from './VaultCreatedCard'
+import { BeneficiaryFields, type BeneficiaryInput } from './BeneficiaryFields'
+import { setName } from '@/names'
 
 const EXPLORER_HOST = EXPLORER_BASE.replace('https://', '')
 
-interface BeneficiaryRow {
-  wallet: string
-  pct: string
-}
+type BeneficiaryRow = BeneficiaryInput
 
 const PRESET_IDX_CUSTOM = -1
 const IS_MAINNET = import.meta.env.VITE_ARC_MAINNET === 'true'
@@ -52,10 +51,10 @@ function UnitToggle({ value, onChange }: { value: Unit; onChange: (u: Unit) => v
 }
 
 export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (id: bigint) => void; onGoVaults?: () => void }) {
-  const { isConnected } = useAccount()
+  const { isConnected, address } = useAccount()
 
   // Beneficiaries
-  const [rows, setRows] = useState<BeneficiaryRow[]>([{ wallet: '', pct: '100' }])
+  const [rows, setRows] = useState<BeneficiaryRow[]>([{ wallet: '', pct: '100', name: '' }])
 
   // Check-in interval
   const [intervalIdx, setIntervalIdx] = useState(IS_MAINNET ? 1 : 1) // default 7 days (idx 1 on mainnet, idx 1 on testnet after filtering)
@@ -125,7 +124,7 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
 
   function addRow() {
     if (rows.length >= 10) return
-    setRows(r => [...r, { wallet: '', pct: '0' }])
+    setRows(r => [...r, { wallet: '', pct: '0', name: '' }])
   }
   function removeRow(i: number) {
     if (rows.length === 1) return
@@ -163,6 +162,9 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
     reset()
     const err = validate()
     if (err) { setError(err); return }
+
+    // Names you typed are kept in this browser, so the addresses show as names later.
+    rows.forEach(r => { if (r.name.trim() && /^0x[0-9a-fA-F]{40}$/.test(r.wallet.trim())) setName(r.wallet.trim(), r.name) })
 
     const rawBps = rows.map(r => Math.floor((parseFloat(r.pct) / 100) * 10000))
     const diff = 10000 - rawBps.reduce((a, b) => a + b, 0)
@@ -210,40 +212,10 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
           </div>
           <div className="space-y-2">
             {rows.map((row, i) => (
-              <div key={i} className="flex gap-2 items-start">
-                <input
-                  type="text"
-                  placeholder="0x address"
-                  value={row.wallet}
-                  onChange={e => updateRow(i, 'wallet', e.target.value)}
-                  className="input flex-1 font-mono text-xs"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <div className="relative w-20 shrink-0">
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    placeholder="0"
-                    value={row.pct}
-                    onChange={e => updateRow(i, 'pct', e.target.value)}
-                    className="input w-full pr-5 tabular-nums"
-                  />
-                  <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-[var(--muted)] pointer-events-none">%</span>
-                </div>
-                {rows.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeRow(i)}
-                    className="mt-2 text-[var(--muted)] hover:text-[var(--danger)] transition-colors"
-                    aria-label="Remove beneficiary"
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                )}
-              </div>
+              <BeneficiaryFields
+                key={i} row={row} owner={address} canRemove={rows.length > 1}
+                onChange={(field, val) => updateRow(i, field, val)} onRemove={() => removeRow(i)}
+              />
             ))}
           </div>
           {rows.length < 10 && (

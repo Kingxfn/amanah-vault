@@ -68,3 +68,28 @@ export function readVaultFromUrl(): bigint | null {
   const id = BigInt(raw)
   return id > 0n ? id : null
 }
+
+/** Link that opens the check-in screen for one vault. Testnet vaults have no public link. */
+export function vaultCheckinUrl(vaultId: bigint): string | null {
+  if (!IS_MAINNET) return null
+  return `${getShareBase()}/?checkin=${vaultId.toString()}`
+}
+
+/** Link that opens a vault's certificate. Testnet vaults have no public link. */
+export function vaultCertificateUrl(vaultId: bigint): string | null {
+  if (!IS_MAINNET) return null
+  return `${getShareBase()}/?vault=${vaultId.toString()}&view=certificate`
+}
+
+/** Reads ?checkin=ID from the address bar. */
+export function readCheckinFromUrl(): bigint | null {
+  const raw = new URLSearchParams(window.location.search).get('checkin')
+  if (!raw || !/^\d{1,9}$/.test(raw)) return null
+  const id = BigInt(raw)
+  return id > 0n ? id : null
+}
+
+/** True when the address bar asks for the certificate view (?view=certificate). */
+export function wantsCertificateFromUrl(): boolean {
+  return new URLSearchParams(window.location.search).get('view') === 'certificate'
+}
