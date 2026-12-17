@@ -75,3 +75,8 @@ bun run dev
 
 ## Swap & Bridge (branch swap-bridge, not merged to main)
 `src/components/swapbridge/*` plus `src/kit/*`. Built on Circle App Kit (`@circle-fin/app-kit` 1.24.1, `@circle-fin/adapter-viem-v2` 1.20.6, upgraded on this branch only). Tabs: Swap (pay chain and token to receive chain and token, same chain or cross-chain in one swap, with USDC on Arc preselected; USDC to USDC across chains goes over CCTP) and Bridge (USDC between chains). Quotes are fetched automatically as you type with a read-only adapter, so the wallet is only asked when you confirm. Chains come from `kit.getSupportedChains()`, filtered to the network the app runs on. Everything is quote first, then a click; the recipient is always the connected wallet. The page is lazy loaded and deliberately not inside ChainGuard because the wallet moves across chains. No swap or bridge transaction is ever sent by code or tests, only quotes were checked.
+
+## Glass UI (branch ui-glass)
+- Glass design system lives in `src/index.css` (`.card`, `.input`, `.btn-*`, `.bg-grid`, `.eyebrow`, `.glass-pill`). Brand colors: indigo `#4D49D5`, blue `#4a86e0`, teal `#33B9C2`.
+- Top glass bar (`TopNav.tsx`, pages in `nav.ts`) replaces the sidebar. The Dashboard is `GlassDashboard.tsx` with the logo dial (`DialPattern.tsx`).
+- No contract, config, env or wallet changes. The Family Pack features live on branch `family-pack` and are added after this UI.

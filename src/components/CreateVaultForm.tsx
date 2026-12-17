@@ -39,7 +39,7 @@ function UnitToggle({ value, onChange }: { value: Unit; onChange: (u: Unit) => v
           aria-pressed={value === u}
           className="px-3 py-2 text-xs font-medium"
           style={{
-            background: value === u ? 'linear-gradient(135deg,#3b82f6,#8b5cf6)' : 'rgba(255,255,255,0.04)',
+            background: value === u ? 'linear-gradient(135deg,#4D49D5,#33B9C2)' : 'rgba(255,255,255,0.04)',
             color: value === u ? '#fff' : '#b8cfeb',
             minHeight: 40,
           }}
@@ -267,7 +267,7 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
                 type="button"
                 onClick={() => setIntervalIdx(i)}
                 style={intervalIdx === i ? {
-                  background: 'linear-gradient(135deg,#3b82f6,#8b5cf6)',
+                  background: 'linear-gradient(135deg,#4D49D5,#33B9C2)',
                   border: '1px solid rgba(139,92,246,0.5)',
                   color: '#fff',
                   boxShadow: '0 2px 12px rgba(59,130,246,0.25)',
@@ -285,7 +285,7 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
               type="button"
               onClick={() => setIntervalIdx(PRESET_IDX_CUSTOM)}
               style={isCustomInterval ? {
-                background: 'linear-gradient(135deg,#3b82f6,#8b5cf6)',
+                background: 'linear-gradient(135deg,#4D49D5,#33B9C2)',
                 border: '1px solid rgba(139,92,246,0.5)',
                 color: '#fff',
                 boxShadow: '0 2px 12px rgba(59,130,246,0.25)',
@@ -350,7 +350,7 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
                 type="button"
                 onClick={() => setPendingIdx(i)}
                 style={pendingIdx === i ? {
-                  background: 'linear-gradient(135deg,#8b5cf6,#6366f1)',
+                  background: 'linear-gradient(135deg,#4D49D5,#4a86e0)',
                   border: '1px solid rgba(139,92,246,0.5)',
                   color: '#fff',
                   boxShadow: '0 2px 12px rgba(139,92,246,0.25)',
@@ -368,7 +368,7 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
               type="button"
               onClick={() => setPendingIdx(PRESET_IDX_CUSTOM)}
               style={isCustomPending ? {
-                background: 'linear-gradient(135deg,#8b5cf6,#6366f1)',
+                background: 'linear-gradient(135deg,#4D49D5,#4a86e0)',
                 border: '1px solid rgba(139,92,246,0.5)',
                 color: '#fff',
                 boxShadow: '0 2px 12px rgba(139,92,246,0.25)',
@@ -417,7 +417,7 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
             type="checkbox"
             checked={acknowledged}
             onChange={e => setAcknowledged(e.target.checked)}
-            style={{ marginTop: 2, accentColor: '#8b5cf6', width: 15, height: 15, flexShrink: 0, cursor: 'pointer' }}
+            style={{ marginTop: 2, accentColor: '#33B9C2', width: 15, height: 15, flexShrink: 0, cursor: 'pointer' }}
           />
           <span className="text-xs" style={{ color: '#b8cfeb', lineHeight: 1.6 }}>
             I understand that once a vault is released, the release is <strong style={{ color: '#eef4ff' }}>final and irreversible</strong>.

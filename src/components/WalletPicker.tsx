@@ -49,7 +49,7 @@ export function WalletPicker() {
         aria-haspopup="listbox"
         aria-expanded={open}
         style={{
-          background: 'linear-gradient(135deg,#3b82f6,#8b5cf6)',
+          background: 'linear-gradient(135deg,#4D49D5,#33B9C2)',
           border: 'none', borderRadius: 9, padding: '7px 14px',
           fontSize: 13, fontWeight: 600, color: '#fff',
           cursor: isPending ? 'not-allowed' : 'pointer',

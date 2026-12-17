@@ -1,7 +1,7 @@
 import { ArrowLeftRight, Wallet, ShieldCheck, Coins } from 'lucide-react'
 import { IS_MAINNET } from '@/kit/kit'
 import { SwapTab } from './SwapTab'
-import type { Page } from '../Sidebar'
+import type { Page } from '../nav'
 
 const STEPS = [
   { icon: Wallet, title: 'Choose', text: 'Pick the chain and token your money is in.' },
