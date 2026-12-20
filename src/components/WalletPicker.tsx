@@ -59,7 +59,7 @@ export function WalletPicker() {
           display: 'flex', alignItems: 'center', gap: 6,
         }}
       >
-        {isPending ? 'Connecting…' : <>Connect<span className="hidden min-[420px]:inline">&nbsp;Wallet</span></>}
+        {isPending ? 'Connecting…' : <>Connect<span className="hidden min-[420px]:inline">Wallet</span></>}
         {!isPending && <ChevronDown size={14} />}
       </button>
 
