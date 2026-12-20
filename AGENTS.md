@@ -78,5 +78,5 @@ bun run dev
 
 ## Glass UI (branch ui-glass)
 - Glass design system lives in `src/index.css` (`.card`, `.input`, `.btn-*`, `.bg-grid`, `.eyebrow`, `.glass-pill`). Brand colors: indigo `#4D49D5`, blue `#4a86e0`, teal `#33B9C2`.
-- Top glass bar (`TopNav.tsx`, pages in `nav.ts`) replaces the sidebar. The Dashboard is `GlassDashboard.tsx` with the logo dial (`DialPattern.tsx`).
+- Top glass bar (`TopNav.tsx`, pages in `nav.ts`) replaces the sidebar. The Dashboard is `GlassDashboard.tsx`: an example vault card (`HeroVaultCard.tsx`), features, steps, roles and FAQ (`HomeSections.tsx`).
 - No contract, config, env or wallet changes. The Family Pack features live on branch `family-pack` and are added after this UI.

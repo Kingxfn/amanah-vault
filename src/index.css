@@ -269,6 +269,7 @@ textarea {
 @keyframes dial-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes dial-turn-back { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
 @keyframes ticker-run { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes hero-float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 .dial-turn      { animation: dial-turn 70s linear infinite; transform-origin: 50% 50%; }
 .dial-turn-back { animation: dial-turn-back 110s linear infinite; transform-origin: 50% 50%; }

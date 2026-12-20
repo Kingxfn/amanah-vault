@@ -1,0 +1,138 @@
+import {
+  ArrowLeftRight, ArrowRight, Gift, HeartPulse, History, Hourglass, Lock, PlusCircle, Search, ShieldCheck, Vault, Wallet,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import type { Page } from './nav'
+
+type Icon = LucideIcon
+
+const iconBox: React.CSSProperties = {
+  width: 44, height: 44, borderRadius: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
+  background: 'linear-gradient(135deg, rgba(77,73,213,0.45), rgba(51,185,194,0.35))', border: '1px solid rgba(255,255,255,0.16)',
+}
+
+export function SectionTitle({ eyebrow, title, text }: { eyebrow: string; title: string; text?: string }) {
+  return (
+    <div style={{ maxWidth: 640 }}>
+      <div className="eyebrow">{eyebrow}</div>
+      <h2 className="display" style={{ fontSize: 'clamp(26px, 3.4vw, 36px)', fontWeight: 700, color: '#fff', margin: '8px 0 0', lineHeight: 1.15 }}>{title}</h2>
+      {text && <p style={{ fontSize: 15, lineHeight: 1.65, color: '#8aa3c2', margin: '10px 0 0' }}>{text}</p>}
+    </div>
+  )
+}
+
+const FEATURES: { icon: Icon; title: string; text: string; go?: Page; cta?: string }[] = [
+  { icon: PlusCircle, title: 'Create a vault', text: 'Name your beneficiaries, split the shares to 100 percent, and choose how often you check in. It is one transaction.', go: 'create', cta: 'Create' },
+  { icon: HeartPulse, title: 'Check in', text: 'One check-in restarts the whole timer. Save a calendar reminder so you never forget.', go: 'vaults', cta: 'Open vaults' },
+  { icon: Hourglass, title: 'A safe two step release', text: 'If the timer runs out, a release can start. You get a window to cancel it just by checking in.', go: 'howto', cta: 'See how' },
+  { icon: History, title: 'Full history', text: 'Every deposit, withdrawal, check-in and claim, with its date and time, read straight from the chain.', go: 'vaults', cta: 'See history' },
+  { icon: Gift, title: 'Inheritance for beneficiaries', text: 'Named in a vault? See every vault that lists you, and claim only your own share once it is released.', go: 'inherit', cta: 'Open' },
+  { icon: ArrowLeftRight, title: 'Swap across chains', text: 'Move any token from any chain into USDC on Arc. See balances, dollar value, fees and the minimum you receive first.', go: 'swap', cta: 'Swap' },
+  { icon: Search, title: 'Lookup and share', text: 'Open any vault by its number, and share one link so your family can find it without typing anything.', go: 'release', cta: 'Lookup' },
+  { icon: Wallet, title: 'Your own wallet', text: 'Works with MetaMask, OKX and other browser wallets. You sign every action yourself.' },
+  { icon: Lock, title: 'No keys, no upgrades', text: 'No admin keys, no upgrades, and no yield. Funds sit in the contract and only its rules decide who gets what.' },
+]
+
+export function FeatureGrid({ onNavigate }: { onNavigate: (p: Page) => void }) {
+  return (
+    <section className="space-y-6">
+      <SectionTitle eyebrow="What you get" title="Everything you need to protect your USDC." text="Simple for you, clear for the people you trust, and fair to everyone." />
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {FEATURES.map((f, i) => {
+          const inner: ReactNode = (
+            <>
+              <span style={iconBox}><f.icon size={20} color="#e7f7fb" /></span>
+              <div className="display" style={{ fontSize: 18, fontWeight: 700, color: '#fff', marginTop: 14 }}>{f.title}</div>
+              <p style={{ fontSize: 13.5, lineHeight: 1.65, color: '#8aa3c2', margin: '8px 0 0', flex: 1 }}>{f.text}</p>
+              {f.cta && <span className="eyebrow" style={{ color: '#5eead4', display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 14 }}>{f.cta} <ArrowRight size={13} /></span>}
+            </>
+          )
+          const style = { display: 'flex', flexDirection: 'column', textAlign: 'left', color: 'inherit', fontFamily: 'inherit', animationDelay: `${i * 0.05}s` } as const
+          return f.go
+            ? <button key={f.title} type="button" onClick={() => onNavigate(f.go as Page)} className="card card-blue lift rise-in" style={{ ...style, cursor: 'pointer' }}>{inner}</button>
+            : <div key={f.title} className="card card-blue rise-in" style={style}>{inner}</div>
+        })}
+      </div>
+    </section>
+  )
+}
+
+const STEPS: { icon: Icon; title: string; text: string }[] = [
+  { icon: Vault, title: 'Create and fund', text: 'Pick beneficiaries and shares, set the check-in period, and deposit USDC.' },
+  { icon: HeartPulse, title: 'Check in', text: 'Each check-in restarts the timer. While you check in, nothing moves.' },
+  { icon: Hourglass, title: 'If you stop', text: 'After a full period, anyone can start a release. You still have a window to cancel it.' },
+  { icon: Gift, title: 'Beneficiaries claim', text: 'When the window ends the release is final, and each beneficiary claims their own share.' },
+]
+
+export function HowFlow() {
+  return (
+    <section className="space-y-6">
+      <SectionTitle eyebrow="How it works" title="Four steps, no middleman." />
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4" style={{ position: 'relative' }}>
+        {STEPS.map((s, i) => (
+          <div key={s.title} className="card card-teal rise-in" style={{ animationDelay: `${i * 0.08}s` }}>
+            <div className="flex items-center justify-between">
+              <span style={iconBox}><s.icon size={20} color="#e7f7fb" /></span>
+              <span className="display tabular-nums" style={{ fontSize: 34, fontWeight: 800, color: 'rgba(255,255,255,0.10)' }}>0{i + 1}</span>
+            </div>
+            <div className="display" style={{ fontSize: 18, fontWeight: 700, color: '#fff', marginTop: 14 }}>{s.title}</div>
+            <p style={{ fontSize: 13.5, lineHeight: 1.65, color: '#8aa3c2', margin: '8px 0 0' }}>{s.text}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const ROLES: { icon: Icon; who: string; can: string[] }[] = [
+  { icon: Vault, who: 'Owner', can: ['Create a vault and set the rules', 'Deposit, withdraw and check in', 'Change beneficiaries before a release is final'] },
+  { icon: Gift, who: 'Beneficiary', can: ['See every vault that names you', 'Claim your own share after a release', 'Nobody can claim for you or take your share'] },
+  { icon: ShieldCheck, who: 'Anyone else', can: ['Deposit into a vault', 'Start or finish a release when it is due', 'Receives nothing for doing so'] },
+]
+
+export function Roles() {
+  return (
+    <section className="space-y-6">
+      <SectionTitle eyebrow="Who does what" title="Clear roles, fixed in the contract." />
+      <div className="grid md:grid-cols-3 gap-4">
+        {ROLES.map(r => (
+          <div key={r.who} className="card card-purple">
+            <div className="flex items-center gap-3"><span style={iconBox}><r.icon size={20} color="#e7f7fb" /></span><div className="display" style={{ fontSize: 20, fontWeight: 700, color: '#fff' }}>{r.who}</div></div>
+            <ul style={{ listStyle: 'none', margin: '14px 0 0', padding: 0, display: 'grid', gap: 9 }}>
+              {r.can.map(c => (
+                <li key={c} style={{ display: 'flex', gap: 9, fontSize: 13.5, color: '#9db6d6', lineHeight: 1.5 }}>
+                  <span style={{ width: 6, height: 6, borderRadius: 2, background: '#33B9C2', marginTop: 7, flexShrink: 0, transform: 'rotate(45deg)' }} />{c}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+const FAQ: [string, string][] = [
+  ['What if I forget to check in?', 'Nothing moves at once. After a full period passes, anyone can start a release. You then have a window to cancel it by checking in. Only after that window ends does the release become final.'],
+  ['Who can claim the money?', 'Only the beneficiaries you list, and each one claims only their own share. Anyone can start or finish a release, but they receive nothing for it.'],
+  ['Can I take my money back or change who gets it?', 'Yes, while the vault is active and until a release is final. You can withdraw, check in, and update beneficiaries and shares.'],
+  ['Which coin does it hold, and what are the fees?', 'USDC only. On Arc the network fee is paid in USDC too, so keep a little USDC in the wallet that signs. There is no yield and no interest.'],
+  ['Is this a legal will?', 'No. It is a smart contract that follows the rules you set. Use small amounts, because the contract is unaudited.'],
+]
+
+export function Faq() {
+  return (
+    <section className="space-y-6">
+      <SectionTitle eyebrow="Questions" title="Good to know before you start." />
+      <div className="grid md:grid-cols-2 gap-3 items-start">
+        {FAQ.map(([q, a]) => (
+          <details key={q} className="card" style={{ padding: '1rem 1.25rem', cursor: 'pointer' }}>
+            <summary style={{ fontWeight: 600, color: '#fff', fontSize: 15, listStyle: 'none' }}>{q}</summary>
+            <p style={{ fontSize: 14, lineHeight: 1.7, color: '#8aa3c2', margin: '10px 0 0' }}>{a}</p>
+          </details>
+        ))}
+      </div>
+    </section>
+  )
+}

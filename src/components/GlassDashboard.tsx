@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useAccount, useReadContract, useReadContracts } from 'wagmi'
-import { ArrowRight, ArrowLeftRight, Gift, PlusCircle, Vault, ShieldCheck, KeyRound, Layers } from 'lucide-react'
+import { ArrowRight, ShieldCheck, KeyRound, Layers } from 'lucide-react'
 import { AMANA_VAULT_ABI, AMANA_VAULT_ADDRESS } from '@/contract'
 import { CHAIN_ID, chainName, formatUsdc } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
-import { BrandMark } from './brand/Logo'
-import { DialPattern } from './DialPattern'
+import { HeroVaultCard } from './HeroVaultCard'
+import { FeatureGrid, HowFlow, Roles, Faq } from './HomeSections'
 import type { Page } from './nav'
 
 const deployed = AMANA_VAULT_ADDRESS !== '0x0000000000000000000000000000000000000000'
@@ -13,13 +13,6 @@ const USDC = (getUsdc(CHAIN_ID)?.address ?? '0x360000000000000000000000000000000
 const BALANCE_ABI = [{ name: 'balanceOf', type: 'function', stateMutability: 'view', inputs: [{ name: '', type: 'address' }], outputs: [{ name: '', type: 'uint256' }] }] as const
 
 const TICKER = ['NO ADMIN KEYS', 'YOU HOLD THE CONTROL', 'ONE CHECK-IN RESETS THE TIMER', 'BENEFICIARIES CLAIM THEIR OWN SHARE', 'NO YIELD, NO INTEREST', 'BUILT ON ARC']
-
-const CARDS: { id: Page; icon: typeof Vault; title: string; text: string }[] = [
-  { id: 'create',  icon: PlusCircle,     title: 'Create a vault', text: 'Pick your beneficiaries, their shares and a check-in period. One transaction.' },
-  { id: 'vaults',  icon: Vault,          title: 'My vaults',      text: 'Check in, deposit, withdraw, and see the full history of every vault.' },
-  { id: 'swap',    icon: ArrowLeftRight, title: 'Swap',           text: 'Bring any token from any chain into USDC on Arc, then put it in your vault.' },
-  { id: 'inherit', icon: Gift,           title: 'Inheritance',    text: 'Named as a beneficiary? See every vault that lists you and claim your share.' },
-]
 
 function ago(seconds: number): string {
   if (seconds < 90) return 'just now'
@@ -54,7 +47,7 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
       <section className="grid lg:grid-cols-[1.08fr_0.92fr] gap-10 items-center" style={{ paddingTop: 18 }}>
         <div className="rise-in space-y-6">
           <span className="glass-pill eyebrow" style={{ color: '#9db6d6' }}><span style={{ width: 6, height: 6, borderRadius: 999, background: '#33B9C2', boxShadow: '0 0 10px #33B9C2' }} />Onchain inheritance on {chainName()}</span>
-          <h1 className="display" style={{ fontSize: 'clamp(40px, 6.4vw, 76px)', lineHeight: 1.02, fontWeight: 700, margin: 0, color: '#fff' }}>
+          <h1 className="display" style={{ fontSize: 'clamp(40px, 6.4vw, 76px)', lineHeight: 1.04, fontWeight: 700, margin: 0, paddingBottom: 8, color: '#fff' }}>
             Leave nothing<br />to <span className="grad-text">chance.</span>
           </h1>
           <p style={{ fontSize: 17, lineHeight: 1.6, color: '#9db6d6', maxWidth: 520, margin: 0 }}>
@@ -70,14 +63,7 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
           </div>
         </div>
 
-        <div className="card card-blue rise-in" style={{ position: 'relative', aspectRatio: '1 / 1', maxWidth: 480, width: '100%', margin: '0 auto', padding: 0, overflow: 'hidden', animationDelay: '0.1s' }}>
-          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(60% 60% at 50% 50%, rgba(77,73,213,0.28), transparent 70%)' }} />
-          <DialPattern className="absolute" opacity={0.95} />
-          <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><BrandMark size={150} /></div>
-          <span className="glass-pill" style={{ position: 'absolute', top: 18, left: 18 }}>Check in</span>
-          <span className="glass-pill" style={{ position: 'absolute', top: 26, right: 18 }}>Release window</span>
-          <span className="glass-pill" style={{ position: 'absolute', bottom: 22, left: 24 }}>Beneficiaries claim</span>
-        </div>
+        <div className="rise-in" style={{ animationDelay: '0.1s' }}><HeroVaultCard /></div>
       </section>
 
       {/* Ticker */}
@@ -104,20 +90,11 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
         ))}
       </section>
 
-      {/* What you can do */}
-      <section className="space-y-5">
-        <div><div className="eyebrow">What you can do</div><h2 className="display" style={{ fontSize: 30, fontWeight: 700, color: '#fff', margin: '6px 0 0' }}>One place for your vault.</h2></div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {CARDS.map((c, i) => (
-            <button key={c.id} type="button" onClick={() => onNavigate(c.id)} className="card card-blue lift rise-in text-left" style={{ cursor: 'pointer', animationDelay: `${i * 0.07}s`, color: 'inherit', fontFamily: 'inherit' }}>
-              <span style={{ width: 42, height: 42, borderRadius: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'linear-gradient(135deg, rgba(77,73,213,0.45), rgba(51,185,194,0.35))', border: '1px solid rgba(255,255,255,0.16)', marginBottom: 14 }}><c.icon size={19} color="#e7f7fb" /></span>
-              <div className="display" style={{ fontSize: 19, fontWeight: 700, color: '#fff' }}>{c.title}</div>
-              <p style={{ fontSize: 13, lineHeight: 1.6, color: '#8aa3c2', margin: '8px 0 14px' }}>{c.text}</p>
-              <span className="eyebrow" style={{ color: '#5eead4', display: 'inline-flex', alignItems: 'center', gap: 6 }}>Open <ArrowRight size={13} /></span>
-            </button>
-          ))}
-        </div>
-      </section>
+      <FeatureGrid onNavigate={onNavigate} />
+
+      <HowFlow />
+
+      <Roles />
 
       {/* Latest vaults */}
       {recentIds.length > 0 && (
@@ -141,6 +118,8 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
           })}
         </section>
       )}
+
+      <Faq />
 
       {/* Call to action */}
       <section className="card card-teal text-center space-y-4" style={{ padding: '2.2rem 1.4rem' }}>
