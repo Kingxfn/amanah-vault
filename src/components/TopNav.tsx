@@ -57,7 +57,7 @@ export function TopNav({ page, onNavigate }: { page: Page; onNavigate: (p: Page)
       }}>
         <button type="button" onClick={() => go('summary')} aria-label="AmanahVault home" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', flexShrink: 0 }}>
           <span className="hidden sm:inline-flex"><Logo size={34} /></span>
-          <span className="inline-flex sm:hidden"><Logo size={34} wordmark={false} /></span>
+          <span className="inline-flex sm:hidden"><Logo size={28} /></span>
         </button>
 
         <nav className="hidden lg:flex" style={{ flex: 1, justifyContent: 'center', gap: 2 }} aria-label="Pages">

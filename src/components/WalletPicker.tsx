@@ -50,16 +50,16 @@ export function WalletPicker() {
         aria-expanded={open}
         style={{
           background: 'linear-gradient(135deg,#4D49D5,#33B9C2)',
-          border: 'none', borderRadius: 9, padding: '7px 14px',
+          border: 'none', borderRadius: 999, padding: '8px 16px', whiteSpace: 'nowrap',
           fontSize: 13, fontWeight: 600, color: '#fff',
           cursor: isPending ? 'not-allowed' : 'pointer',
           opacity: isPending ? 0.6 : 1,
           fontFamily: 'inherit',
-          boxShadow: '0 3px 12px rgba(59,130,246,0.30)',
+          boxShadow: '0 4px 18px rgba(77,73,213,0.40), inset 0 1px 0 rgba(255,255,255,0.22)',
           display: 'flex', alignItems: 'center', gap: 6,
         }}
       >
-        {isPending ? 'Connecting…' : 'Connect Wallet'}
+        {isPending ? 'Connecting…' : <>Connect<span className="hidden min-[420px]:inline">&nbsp;Wallet</span></>}
         {!isPending && <ChevronDown size={14} />}
       </button>
 

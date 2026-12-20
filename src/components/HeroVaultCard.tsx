@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { BrandMark } from './brand/Logo'
 
 const BENEFICIARIES = [
-  { name: 'Ammi', share: 50, color: '#4D49D5' },
-  { name: 'Bhai', share: 30, color: '#4a86e0' },
-  { name: 'Charity', share: 20, color: '#33B9C2' },
+  { name: 'Mother', share: 50, color: '#4D49D5' },
+  { name: 'Father', share: 30, color: '#4a86e0' },
+  { name: 'Son', share: 20, color: '#33B9C2' },
 ]
 const PERIOD_DAYS = 30
 const R = 74
