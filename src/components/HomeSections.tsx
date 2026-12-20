@@ -116,6 +116,7 @@ export function Roles() {
 const FAQ: [string, string][] = [
   ['What if I forget to check in?', 'Nothing moves at once. After a full check-in period passes, anyone can start a release, and your release delay window begins. If you check in before that window ends, the release is cancelled. Only if the window ends with no check-in does it become final.'],
   ['What is the release delay window?', 'A second timer that you choose when you create the vault, up to 30 days. It is your time to cancel. A longer window gives you more time to notice a release and stop it.'],
+  ['How do I claim as a beneficiary?', 'Connect the wallet the owner listed and open Inheritance. When the release is final, press Claim my share and confirm in your wallet. Keep a little USDC in that wallet for the network fee.'],
   ['Who can claim the money?', 'Only the beneficiaries you list, and each one claims only their own share. Anyone can start or finish a release, but they receive nothing for it.'],
   ['Can I take my money back or change who gets it?', 'Yes, while the vault is active and until a release is final. You can withdraw, check in, and update beneficiaries and shares.'],
   ['Which coin does it hold, and what are the fees?', 'USDC only. On Arc the network fee is paid in USDC too, so keep a little USDC in the wallet that signs. There is no yield and no interest.'],
@@ -177,6 +178,62 @@ export function TwoTimers() {
       <p style={{ fontSize: 14, color: '#8aa3c2', margin: 0 }}>
         If the window ends and you have not checked in, the release becomes final and each beneficiary can claim their own share.
       </p>
+    </section>
+  )
+}
+
+const CLAIM_STEPS: { icon: Icon; title: string; text: string }[] = [
+  { icon: Search, title: 'Find your vault', text: 'Connect the wallet the owner listed. The Inheritance page shows every vault that names you. You can also open the link or the vault number the owner shared, in Lookup.' },
+  { icon: Wallet, title: 'Keep a little USDC for fees', text: 'On Arc the network fee is paid in USDC, so keep a small balance in the same wallet. The Inheritance page tells you if it is empty.' },
+  { icon: Hourglass, title: 'Wait for the release', text: 'While the owner checks in, there is nothing to do. If a check-in is missed, a release can start, and the owner has their delay window to cancel it.' },
+  { icon: ShieldCheck, title: 'Finalize it', text: 'When the window ends with no check-in, anyone, including you, can press Finalize release in Lookup. That makes the release final.' },
+  { icon: Gift, title: 'Claim your share', text: 'Open Inheritance and press Claim my share, then confirm in your wallet. Only you can claim your share, and nobody can take it.' },
+  { icon: ArrowLeftRight, title: 'Use your USDC', text: 'It arrives in your own wallet. Keep it, send it, or use Swap to move it into another token or chain.' },
+]
+
+const STATUSES: [string, string][] = [
+  ['Active', '#34d399'], ['Check in soon', '#facc15'], ['Overdue', '#f87171'], ['Release pending', '#fb923c'], ['Ready to finalize', '#a78bfa'], ['Released', '#94a3b8'],
+]
+
+export function ClaimGuide({ onNavigate }: { onNavigate: (p: Page) => void }) {
+  return (
+    <section className="space-y-6">
+      <SectionTitle eyebrow="For beneficiaries" title="How you claim your share." text="From finding the vault to holding your USDC, here is every step." />
+      <div className="grid lg:grid-cols-[1.4fr_1fr] gap-5 items-start">
+        <div className="card card-blue" style={{ padding: '1.5rem' }}>
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 0 }}>
+            {CLAIM_STEPS.map((s, i) => (
+              <li key={s.title} style={{ display: 'grid', gridTemplateColumns: '44px 1fr', gap: 16, position: 'relative', paddingBottom: i === CLAIM_STEPS.length - 1 ? 0 : 22 }}>
+                {i < CLAIM_STEPS.length - 1 && <span aria-hidden="true" style={{ position: 'absolute', left: 21, top: 46, bottom: 2, width: 2, background: 'linear-gradient(180deg, rgba(77,73,213,0.7), rgba(51,185,194,0.25))' }} />}
+                <span style={{ ...iconBox, position: 'relative' }}><s.icon size={20} color="#e7f7fb" /></span>
+                <div>
+                  <div className="display" style={{ fontSize: 17, fontWeight: 700, color: '#fff' }}><span className="eyebrow" style={{ marginRight: 8, color: '#5eead4' }}>Step {i + 1}</span>{s.title}</div>
+                  <p style={{ fontSize: 13.5, lineHeight: 1.65, color: '#8aa3c2', margin: '6px 0 0' }}>{s.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div className="space-y-4">
+          <div className="card card-teal space-y-3">
+            <div className="display" style={{ fontSize: 17, fontWeight: 700, color: '#fff' }}>Where to click</div>
+            <button type="button" className="btn-primary w-full" onClick={() => onNavigate('inherit')}>Open Inheritance <ArrowRight size={16} style={{ marginLeft: 8 }} /></button>
+            <button type="button" className="btn-ghost w-full" onClick={() => onNavigate('release')}>Open Lookup (start or finalize a release)</button>
+          </div>
+          <div className="card card-purple space-y-3">
+            <div className="display" style={{ fontSize: 17, fontWeight: 700, color: '#fff' }}>What the status means</div>
+            <div className="flex flex-wrap gap-2">
+              {STATUSES.map(([label, c]) => (
+                <span key={label} style={{ fontSize: 12, fontWeight: 700, color: c, border: `1px solid ${c}55`, background: `${c}14`, borderRadius: 999, padding: '3px 11px' }}>{label}</span>
+              ))}
+            </div>
+            <p style={{ fontSize: 13, lineHeight: 1.65, color: '#8aa3c2', margin: 0 }}>
+              You get your listed share of the vault balance. Whoever starts or finalizes a release receives nothing for it.
+            </p>
+          </div>
+        </div>
+      </div>
     </section>
   )
 }

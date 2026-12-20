@@ -5,7 +5,7 @@ import { AMANA_VAULT_ABI, AMANA_VAULT_ADDRESS } from '@/contract'
 import { CHAIN_ID, chainName, formatUsdc } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { HeroVaultCard } from './HeroVaultCard'
-import { FeatureGrid, HowFlow, Roles, Faq, TwoTimers } from './HomeSections'
+import { FeatureGrid, HowFlow, Roles, ClaimGuide, Faq, TwoTimers } from './HomeSections'
 import type { Page } from './nav'
 
 const deployed = AMANA_VAULT_ADDRESS !== '0x0000000000000000000000000000000000000000'
@@ -98,6 +98,8 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
 
       <Roles />
 
+      <ClaimGuide onNavigate={onNavigate} />
+
       {/* Latest vaults */}
       {recentIds.length > 0 && (
         <section className="card card-purple space-y-1">
@@ -126,7 +128,7 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
       {/* Call to action */}
       <section className="card card-teal text-center space-y-4" style={{ padding: '2.2rem 1.4rem' }}>
         <h2 className="display" style={{ fontSize: 'clamp(26px, 4vw, 38px)', fontWeight: 700, color: '#fff', margin: 0 }}>Protect your USDC for the people you trust.</h2>
-        <p style={{ color: '#8aa3c2', margin: '0 auto', maxWidth: 520, fontSize: 15 }}>Start small. Everything stays in your own wallet until a vault is created, and you can check in or withdraw until a release is final.</p>
+        <p style={{ color: '#8aa3c2', margin: '0 auto', maxWidth: 520, fontSize: 15 }}>Everything stays in your own wallet until a vault is created, and you can check in or withdraw until a release is final.</p>
         <div className="flex justify-center flex-wrap gap-3">
           <button type="button" className="btn-primary" style={{ padding: '0.7rem 1.6rem' }} onClick={() => onNavigate('create')}>Create a vault</button>
           <button type="button" className="btn-ghost" onClick={() => onNavigate('howto')}>How it works</button>

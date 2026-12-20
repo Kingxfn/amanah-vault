@@ -421,7 +421,6 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
           />
           <span className="text-xs" style={{ color: '#b8cfeb', lineHeight: 1.6 }}>
             I understand that once a vault is released, the release is <strong style={{ color: '#eef4ff' }}>final and irreversible</strong>.
-            This app is unaudited. This is <strong style={{ color: '#eef4ff' }}>not a legal will</strong> and creates no enforceable rights.
           </span>
         </label>
 

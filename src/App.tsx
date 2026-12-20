@@ -121,7 +121,7 @@ export default function App() {
             display: 'flex', flexWrap: 'wrap', gap: 10,
             alignItems: 'center', justifyContent: 'space-between',
           }}>
-            <span>Unaudited. Use small amounts. Not a legal will.</span>
+            <span>AmanahVault · onchain inheritance for USDC on Arc</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               {contractIsDeployed && (
                 <a
