@@ -23,9 +23,9 @@ export function SectionTitle({ eyebrow, title, text }: { eyebrow: string; title:
 }
 
 const FEATURES: { icon: Icon; title: string; text: string; go?: Page; cta?: string }[] = [
-  { icon: PlusCircle, title: 'Create a vault', text: 'Name your beneficiaries, split the shares to 100 percent, and choose how often you check in. It is one transaction.', go: 'create', cta: 'Create' },
+  { icon: PlusCircle, title: 'Create a vault', text: 'Name your beneficiaries, split the shares to 100 percent, and choose how often you check in and how long your release delay window is.', go: 'create', cta: 'Create' },
   { icon: HeartPulse, title: 'Check in', text: 'One check-in restarts the whole timer. Save a calendar reminder so you never forget.', go: 'vaults', cta: 'Open vaults' },
-  { icon: Hourglass, title: 'A safe two step release', text: 'If the timer runs out, a release can start. You get a window to cancel it just by checking in.', go: 'howto', cta: 'See how' },
+  { icon: Hourglass, title: 'Release delay window', text: 'Your safety net. When a check-in is missed and a release starts, this window counts down. Check in during it and the release is cancelled.', go: 'howto', cta: 'See how' },
   { icon: History, title: 'Full history', text: 'Every deposit, withdrawal, check-in and claim, with its date and time, read straight from the chain.', go: 'vaults', cta: 'See history' },
   { icon: Gift, title: 'Inheritance for beneficiaries', text: 'Named in a vault? See every vault that lists you, and claim only your own share once it is released.', go: 'inherit', cta: 'Open' },
   { icon: ArrowLeftRight, title: 'Swap across chains', text: 'Move any token from any chain into USDC on Arc. See balances, dollar value, fees and the minimum you receive first.', go: 'swap', cta: 'Swap' },
@@ -59,10 +59,10 @@ export function FeatureGrid({ onNavigate }: { onNavigate: (p: Page) => void }) {
 }
 
 const STEPS: { icon: Icon; title: string; text: string }[] = [
-  { icon: Vault, title: 'Create and fund', text: 'Pick beneficiaries and shares, set the check-in period, and deposit USDC.' },
+  { icon: Vault, title: 'Create and fund', text: 'Pick beneficiaries and shares, set the check-in period and the release delay window, and deposit USDC.' },
   { icon: HeartPulse, title: 'Check in', text: 'Each check-in restarts the timer. While you check in, nothing moves.' },
-  { icon: Hourglass, title: 'If you stop', text: 'After a full period, anyone can start a release. You still have a window to cancel it.' },
-  { icon: Gift, title: 'Beneficiaries claim', text: 'When the window ends the release is final, and each beneficiary claims their own share.' },
+  { icon: Hourglass, title: 'Release delay window', text: 'If a full period passes, a release can start and the window counts down. Check in during it to cancel.' },
+  { icon: Gift, title: 'Beneficiaries claim', text: 'If the window ends with no check-in, the release is final and each beneficiary claims their own share.' },
 ]
 
 export function HowFlow() {
@@ -114,7 +114,8 @@ export function Roles() {
 }
 
 const FAQ: [string, string][] = [
-  ['What if I forget to check in?', 'Nothing moves at once. After a full period passes, anyone can start a release. You then have a window to cancel it by checking in. Only after that window ends does the release become final.'],
+  ['What if I forget to check in?', 'Nothing moves at once. After a full check-in period passes, anyone can start a release, and your release delay window begins. If you check in before that window ends, the release is cancelled. Only if the window ends with no check-in does it become final.'],
+  ['What is the release delay window?', 'A second timer that you choose when you create the vault, up to 30 days. It is your time to cancel. A longer window gives you more time to notice a release and stop it.'],
   ['Who can claim the money?', 'Only the beneficiaries you list, and each one claims only their own share. Anyone can start or finish a release, but they receive nothing for it.'],
   ['Can I take my money back or change who gets it?', 'Yes, while the vault is active and until a release is final. You can withdraw, check in, and update beneficiaries and shares.'],
   ['Which coin does it hold, and what are the fees?', 'USDC only. On Arc the network fee is paid in USDC too, so keep a little USDC in the wallet that signs. There is no yield and no interest.'],
@@ -132,6 +133,50 @@ export function Faq() {
           </details>
         ))}
       </div>
+    </section>
+  )
+}
+
+const TIMERS: { n: string; icon: Icon; title: string; tag: string; text: string; color: string; bar: number }[] = [
+  { n: '1', icon: HeartPulse, title: 'Check-in period', tag: 'How often you check in', text: 'You choose it when you create the vault. Every check-in restarts it from the beginning. While it runs, nothing can happen to your vault.', color: '#34d399', bar: 0.62 },
+  { n: '2', icon: Hourglass, title: 'Release delay window', tag: 'Your time to cancel', text: 'Also your choice, up to 30 days. It starts counting when a release is started after the first timer ends. Check in before it ends and the release is cancelled.', color: '#fb923c', bar: 0.35 },
+]
+
+export function TwoTimers() {
+  return (
+    <section className="space-y-6">
+      <SectionTitle eyebrow="The idea" title="Two timers protect you." text="Missing a check-in does not move your money at once. The release delay window gives you a second chance." />
+      <div className="grid md:grid-cols-[1fr_auto_1fr] gap-4 items-stretch">
+        {TIMERS.map((c, i) => (
+          <div key={c.title} style={{ display: 'contents' }}>
+            <div className="card card-blue">
+              <div className="flex items-center gap-3">
+                <span style={iconBox}><c.icon size={20} color="#e7f7fb" /></span>
+                <div>
+                  <div className="eyebrow" style={{ color: c.color }}>Timer {c.n}</div>
+                  <div className="display" style={{ fontSize: 20, fontWeight: 700, color: '#fff' }}>{c.title}</div>
+                </div>
+              </div>
+              <p style={{ fontSize: 14, lineHeight: 1.7, color: '#8aa3c2', margin: '14px 0' }}>{c.text}</p>
+              <div style={{ height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
+                <div style={{ width: `${c.bar * 100}%`, height: '100%', borderRadius: 999, background: c.color }} />
+              </div>
+              <div className="eyebrow" style={{ marginTop: 8, fontSize: 10 }}>{c.tag}</div>
+            </div>
+            {i === 0 && (
+              <div className="hidden md:flex items-center justify-center" aria-hidden="true">
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, color: '#5eead4' }}>
+                  <ArrowRight size={22} />
+                  <span className="eyebrow" style={{ fontSize: 9, textAlign: 'center', maxWidth: 70 }}>when it ends</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      <p style={{ fontSize: 14, color: '#8aa3c2', margin: 0 }}>
+        If the window ends and you have not checked in, the release becomes final and each beneficiary can claim their own share.
+      </p>
     </section>
   )
 }

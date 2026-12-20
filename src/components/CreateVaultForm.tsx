@@ -339,9 +339,9 @@ export function CreateVaultForm({ onOpenLookup, onGoVaults }: { onOpenLookup?: (
 
         {/* Release delay */}
         <div className="space-y-2">
-          <label className="label-sm">Release delay</label>
+          <label className="label-sm">Release delay window</label>
           <p className="text-xs text-[var(--muted)]">
-            After a release is started, this is how long the owner has to cancel it by checking in. Once this window passes, anyone can finalize the release and distribute funds to beneficiaries.
+            This is your second timer. When the check-in period ends and a release is started, this window counts down. If you check in before it ends, the release is cancelled. If it ends with no check-in, the release is final and beneficiaries can claim.
           </p>
           <div className="grid grid-cols-2 xs:grid-cols-4 gap-2">
             {visiblePendingOptions.map((opt, i) => (

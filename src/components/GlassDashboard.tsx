@@ -5,7 +5,7 @@ import { AMANA_VAULT_ABI, AMANA_VAULT_ADDRESS } from '@/contract'
 import { CHAIN_ID, chainName, formatUsdc } from '@/utils'
 import { getUsdc } from '@/onchain-facts'
 import { HeroVaultCard } from './HeroVaultCard'
-import { FeatureGrid, HowFlow, Roles, Faq } from './HomeSections'
+import { FeatureGrid, HowFlow, Roles, Faq, TwoTimers } from './HomeSections'
 import type { Page } from './nav'
 
 const deployed = AMANA_VAULT_ADDRESS !== '0x0000000000000000000000000000000000000000'
@@ -52,7 +52,7 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
           </h1>
           <p style={{ fontSize: 17, lineHeight: 1.6, color: '#9db6d6', maxWidth: 520, margin: 0 }}>
             A vault that holds your USDC and passes it to the people you trust if you stop checking in.
-            No admin keys. You stay in control until you do not.
+            A release delay window gives you time to cancel. No admin keys.
           </p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="btn-primary" style={{ padding: '0.75rem 1.6rem', fontSize: 16 }} onClick={() => onNavigate('create')}>Create a vault <ArrowRight size={17} style={{ marginLeft: 8 }} /></button>
@@ -89,6 +89,8 @@ export function GlassDashboard({ onNavigate }: { onNavigate: (p: Page) => void }
           </div>
         ))}
       </section>
+
+      <TwoTimers />
 
       <FeatureGrid onNavigate={onNavigate} />
 
