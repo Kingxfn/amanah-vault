@@ -118,7 +118,6 @@ const FAQ: [string, string][] = [
   ['Who can claim the money?', 'Only the beneficiaries you list, and each one claims only their own share. Anyone can start or finish a release, but they receive nothing for it.'],
   ['Can I take my money back or change who gets it?', 'Yes, while the vault is active and until a release is final. You can withdraw, check in, and update beneficiaries and shares.'],
   ['Which coin does it hold, and what are the fees?', 'USDC only. On Arc the network fee is paid in USDC too, so keep a little USDC in the wallet that signs. There is no yield and no interest.'],
-  ['Is this a legal will?', 'No. It is a smart contract that follows the rules you set. Use small amounts, because the contract is unaudited.'],
 ]
 
 export function Faq() {
